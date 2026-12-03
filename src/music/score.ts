@@ -126,6 +126,18 @@ export class Score {
     );
     this.mix.setDelayWet(a.room.delayWet, t);
     this.mix.setMotion(a.detail === 'motion', t);
+    // Layers joining the questionnaire loop swell in rather than switch on.
+    if (prev && !immediate) {
+      const joined = (id: keyof Arrangement['layers']): boolean => a.layers[id] && !prev.layers[id];
+      const at = t + 0.02;
+      if (joined('entrance')) this.mix.swell(this.mix.kick, at);
+      if (joined('material')) {
+        this.mix.swell(this.mix.bass, at);
+        this.mix.swell(this.mix.sub, at);
+      }
+      if (joined('color')) this.mix.swell(this.mix.chords, at);
+      if (joined('impression')) this.mix.swell(this.mix.lead, at);
+    }
     if (!prev || prev.progression !== a.progression) {
       if (this.lastProgression && this.lastProgression !== a.progression) this.releasePad(t);
       this.lastProgression = a.progression;

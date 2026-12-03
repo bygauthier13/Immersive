@@ -72,10 +72,10 @@ function choice(ctx: QuestionContext, q: ChoiceQuestion): Rendered {
       input,
       h('span', { class: 'opt__key', 'aria-hidden': 'true' }, KEYS[i]),
       h('span', { class: 'opt__label' }, o.label),
-      extra ?? (q.layout === 'list' ? h('span', { class: 'opt__mark', 'aria-hidden': 'true' }) : null),
+      extra ?? (q.layout === 'scatter' ? null : h('span', { class: 'tick', 'aria-hidden': 'true' })),
     );
   });
-  const cls = { list: 'list', scatter: 'scatter', pattern: 'list pattern', stack: 'stack' }[q.layout];
+  const cls = { list: 'list', scatter: 'scatter', pattern: 'list pattern', stack: 'list stack' }[q.layout];
   return { el: group(cls, items), radios };
 }
 
@@ -96,22 +96,22 @@ function steps(answers: Answers, rhythm: string): HTMLElement {
 // ── Visual choices ───────────────────────────────────────────────────────
 
 const SCENES: Record<string, string> = {
-  city: `<svg class="scene" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  city: `<svg class="place__art" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><radialGradient id="sc-glow" cx="50%" cy="100%" r="70%"><stop offset="0" stop-color="#e58a3a" stop-opacity=".55"/><stop offset="1" stop-color="#e58a3a" stop-opacity="0"/></radialGradient></defs>
     <rect width="200" height="300" fill="#0e1015"/><rect width="200" height="300" fill="url(#sc-glow)"/>
     <g fill="#161922"><rect x="-4" y="70" width="46" height="240"/><rect x="46" y="20" width="38" height="290"/><rect x="88" y="110" width="40" height="200"/><rect x="132" y="50" width="34" height="260"/><rect x="170" y="130" width="40" height="180"/></g>
     <g fill="#f3c57a"><rect x="6" y="90" width="4" height="6" opacity=".7"/><rect x="22" y="130" width="4" height="6" opacity=".4"/><rect x="54" y="40" width="4" height="6" opacity=".8"/><rect x="66" y="88" width="4" height="6" opacity=".5"/><rect x="58" y="160" width="4" height="6" opacity=".9"/><rect x="96" y="130" width="4" height="6" opacity=".6"/><rect x="112" y="190" width="4" height="6" opacity=".35"/><rect x="140" y="70" width="4" height="6" opacity=".55"/><rect x="152" y="120" width="4" height="6" opacity=".8"/><rect x="178" y="150" width="4" height="6" opacity=".5"/><rect x="190" y="210" width="4" height="6" opacity=".7"/><rect x="30" y="230" width="4" height="6" opacity=".6"/></g></svg>`,
-  coast: `<svg class="scene" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  coast: `<svg class="place__art" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><linearGradient id="sc-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7f8d97"/><stop offset="1" stop-color="#cfd3cf"/></linearGradient><linearGradient id="sc-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b6a70"/><stop offset="1" stop-color="#182024"/></linearGradient></defs>
     <rect width="200" height="170" fill="url(#sc-sky)"/><rect y="170" width="200" height="130" fill="url(#sc-sea)"/>
     <g stroke="#dfe3df" stroke-opacity=".28" stroke-width=".8"><line x1="0" y1="182" x2="200" y2="182"/><line x1="20" y1="198" x2="180" y2="198"/><line x1="0" y1="221" x2="160" y2="221"/><line x1="40" y1="252" x2="200" y2="252"/></g>
     <rect y="150" width="200" height="30" fill="#e8ebe6" opacity=".25"/></svg>`,
-  room: `<svg class="scene" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  room: `<svg class="place__art" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><linearGradient id="sc-lamp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2c487" stop-opacity=".55"/><stop offset="1" stop-color="#f2c487" stop-opacity="0"/></linearGradient></defs>
     <rect width="200" height="300" fill="#0d0a08"/><polygon points="128,92 168,92 220,300 80,300" fill="url(#sc-lamp)"/>
     <path d="M132 70 L164 70 L172 94 L124 94 Z" fill="#2a1d14"/><rect x="146" y="20" width="1" height="50" fill="#3b2b1f"/>
     <line x1="0" y1="250" x2="200" y2="250" stroke="#f2c487" stroke-opacity=".12"/></svg>`,
-  road: `<svg class="scene" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  road: `<svg class="place__art" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><linearGradient id="sc-dusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#231b38"/><stop offset=".75" stop-color="#9a4f3e"/><stop offset="1" stop-color="#e0915a"/></linearGradient></defs>
     <rect width="200" height="150" fill="url(#sc-dusk)"/><circle cx="100" cy="150" r="16" fill="#f4b874" opacity=".85"/>
     <rect y="150" width="200" height="150" fill="#100d10"/><polygon points="96,150 104,150 190,300 10,300" fill="#1e1a1e"/>
@@ -126,20 +126,24 @@ function visual(ctx: QuestionContext, q: VisualQuestion): Rendered {
     const input = radio(ctx, o);
     radios.push(input);
     const key = h('span', { class: 'opt__key', 'aria-hidden': 'true' }, KEYS[i]);
+    const badge = (): HTMLElement => h('span', { class: 'tick tick--badge', 'aria-hidden': 'true' });
+    // Labels always sit under the picture, on calm ground — never on it.
+    const caption = (...text: Array<HTMLElement | string>): HTMLElement =>
+      h('span', { class: 'opt__caption' }, key, ...text);
     const label = h('span', { class: 'opt__label' }, o.label);
     const attrs = { class: 'opt', 'data-enter': true, style: `--i:${i + 3}` };
     switch (q.kind) {
       case 'visual':
-        return h('label', attrs, input, trusted(SCENES[o.id] ?? ''), h('span', { class: 'opt__caption' }, key, label));
+        return h('label', attrs, input, h('span', { class: 'place__img', 'aria-hidden': 'true' }, trusted(SCENES[o.id] ?? ''), badge()), caption(label));
       case 'material':
-        return h('label', attrs, input, h('span', { class: `swatch swatch--${o.id}`, 'aria-hidden': 'true' }), label);
+        return h('label', attrs, input, h('span', { class: `swatch swatch--${o.id}`, 'aria-hidden': 'true' }, badge()), caption(label));
       case 'hour':
         return h(
           'label',
           attrs,
           input,
-          h('span', { class: `sky sky--${o.id}`, 'aria-hidden': 'true' }),
-          h('span', { class: 'opt__label' }, o.label, h('span', { class: 'opt__sub' }, o.sub ?? '')),
+          h('span', { class: `sky sky--${o.id}`, 'aria-hidden': 'true' }, badge()),
+          caption(h('span', { class: 'opt__text' }, label, h('span', { class: 'opt__sub' }, o.sub ?? ''))),
         );
       case 'palette':
         return h(
@@ -148,11 +152,12 @@ function visual(ctx: QuestionContext, q: VisualQuestion): Rendered {
           input,
           h(
             'span',
-            { class: 'chip' },
-            h('span', { class: 'chip__color', style: `background:${o.swatch}`, 'aria-hidden': 'true' }),
-            label,
-            h('span', { class: 'opt__code', 'aria-hidden': 'true' }, (o.swatch ?? '').toUpperCase()),
+            { class: 'chip', 'aria-hidden': 'true' },
+            h('span', { class: 'chip__color', style: `background:${o.swatch}` }),
+            h('span', { class: 'opt__code' }, (o.swatch ?? '').toUpperCase()),
+            badge(),
           ),
+          caption(label),
         );
     }
   });
@@ -247,6 +252,9 @@ function text(ctx: QuestionContext, q: TextQuestion): Rendered {
     const t = field.value;
     count.textContent = `${t.length} / ${q.maxLength}`;
     trace.replaceChildren();
+    // Readable at any width: the trace only zooms out once the words are long.
+    const span = q.id === 'dressed' ? q.maxLength * 6 : Math.max(48, t.length + 4) * 6;
+    trace.setAttribute('viewBox', `0 0 ${span} 52`);
     if (q.id === 'dressed') {
       // Accents: sixteen steps, lit where your words land.
       const mask = accentMask(t);
@@ -257,7 +265,7 @@ function text(ctx: QuestionContext, q: TextQuestion): Rendered {
       const steps = mask.map((on, i) => (on ? i + 1 : 0)).filter(Boolean);
       notes.textContent = t.trim() ? `Accents on step${steps.length > 1 ? 's' : ''} ${steps.join(' · ')}` : '';
     } else {
-      trace.append(svg('line', { x1: 0, y1: 50, x2: q.maxLength * 6, y2: 50 }));
+      trace.append(svg('line', { x1: 0, y1: 50, x2: span, y2: 50 }));
       const starts = new Set<number>();
       let prevLetter = false;
       for (let i = 0; i < t.length; i++) {
@@ -269,7 +277,7 @@ function text(ctx: QuestionContext, q: TextQuestion): Rendered {
         const idx = ladderIndex(t[i]);
         if (idx === null) continue;
         const cls = [starts.has(i) && q.id === 'returning' ? 'is-note' : '', i >= lastLen ? 'is-fresh' : ''].join(' ').trim();
-        trace.append(svg('rect', { x: i * 6, y: 42 - idx * 4, width: 3, height: 3, class: cls }));
+        trace.append(svg('rect', { x: i * 6, y: 40 - idx * 4, width: 5, height: 5, rx: 1, class: cls }));
       }
       const line = q.id === 'returning' ? counterLine(t) : hiddenLine(t);
       const names = line.map((n) => noteName(n.midi)).join(' · ');

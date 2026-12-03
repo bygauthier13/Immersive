@@ -378,6 +378,17 @@ export class Mixer {
     }
   }
 
+  /**
+   * A layer has just joined the loop: bring its bus in over a couple of
+   * seconds instead of at full level, so no answer makes the track jump.
+   */
+  swell(bus: GainNode, t: number, seconds = 2.2): void {
+    const p = bus.gain;
+    p.cancelScheduledValues(t);
+    p.setValueAtTime(0.15, t);
+    p.linearRampToValueAtTime(1, t + seconds);
+  }
+
   setBedLevel(scale: number, t: number): void {
     this.fx.gain.setTargetAtTime(scale, t, 0.5);
   }

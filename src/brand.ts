@@ -6,7 +6,8 @@
 export const BRAND = {
   name: 'StickySound',
   line: 'A feeling, in your own frequency.',
-  campaign: 'Campaign 01',
+  campaign: 'Campaign Nº 01',
+  season: 'Bass house, made to measure',
   catalogPrefix: 'SS',
   invitation: {
     lead: 'Tell us what moves you.',
@@ -16,8 +17,8 @@ export const BRAND = {
   },
   privacy: 'Nothing you write leaves this page.',
   colors: {
-    ink: '#0d0c0b',
-    bone: '#ece5d8',
+    ink: '#0c0b0a',
+    bone: '#f3ede3',
     signal: '#f0562e',
   },
 } as const;

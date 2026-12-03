@@ -1,7 +1,12 @@
 /**
  * The experience controller: one continuous journey
  *   invitation → fifteen questions → reveal
- * wiring answers (store) to sound (engine) and image (field).
+ * wiring answers (store) to sound (engine) and image (scene).
+ *
+ * The scene fills the screen behind everything; each view decides where
+ * its text sits (on a calm veil or an opaque sheet) and tells the scene
+ * which stage it is, how far along the journey is, and which action is the
+ * main one (nearing it calms the scene).
  */
 import { BRAND } from '../brand';
 import { QUESTIONS, QUESTION_COUNT, type Question } from '../data/questions';
@@ -11,8 +16,8 @@ import { deriveArrangement } from '../music/mapping';
 import { PIECE_MAP, PIECE_SECONDS } from '../music/score';
 import { encodeWav, renderPiece } from '../music/render';
 import { BPM, KEY_LABEL } from '../music/theory';
-import { Field, type Pulse } from '../visual/field';
-import { DEFAULT_VISUAL, deriveVisual } from '../visual/params';
+import { Scene, type Pulse } from '../visual/scene';
+import { DEFAULT_SCENE, deriveScene } from '../visual/params';
 import { emphasis, h, ICON, plain, trusted } from './dom';
 import { describe, portrait, trackName } from './portrait';
 import { renderControl, type Rendered } from './question';
@@ -21,12 +26,14 @@ type View = 'intro' | 'question' | 'reveal';
 type PieceState = 'idle' | 'queued' | 'playing' | 'paused' | 'ended';
 
 const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** How lively the scene is in each section of the piece. */
+const SECTION_ENERGY: Record<string, number> = { Lift: 0.7, Drop: 1, Break: 0.45, Outro: 0.5 };
 const fmt = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 export class App {
   private store = new AnswerStore();
   private engine = new Engine();
-  private field: Field | null = null;
+  private scene: Scene | null = null;
   private view: View = 'intro';
   private index = 0;
   private editing = false;
@@ -36,6 +43,7 @@ export class App {
   private readonly audioOK = Engine.supported();
   private readonly offlineOK = typeof OfflineAudioContext !== 'undefined';
   private current: (Rendered & { q: Question; now: HTMLElement; nowText: HTMLElement; cont: HTMLButtonElement; hint: HTMLElement }) | null = null;
+  private section = -1;
   private revealUI: { play: HTMLButtonElement; head: HTMLElement; bar: HTMLElement; secs: HTMLElement[]; time: HTMLElement; now: HTMLElement } | null = null;
   private raf = 0;
   private confirmTimer = 0;
@@ -54,18 +62,24 @@ export class App {
   };
 
   constructor() {
-    const canvas = document.getElementById('field') as HTMLCanvasElement;
+    const canvas = document.getElementById('scene') as HTMLCanvasElement;
     try {
-      this.field = new Field(canvas, () => this.pulse());
-      this.field.start();
+      this.scene = new Scene(canvas, () => this.pulse());
+      this.scene.start();
     } catch {
-      this.field = null; // no canvas: the experience still works.
+      this.scene = null; // no scene: the experience still works on plain ink.
     }
+
+    // The interface arrives once the scene is on screen (never waits long).
+    const boot = (): void => document.body.classList.remove('is-booting');
+    if (this.scene) void this.scene.ready.then(() => requestAnimationFrame(() => setTimeout(boot, reducedMotion() ? 0 : 280)));
+    else boot();
+    setTimeout(boot, 1800);
 
     this.store.subscribe((answers, changed) => {
       const arr = deriveArrangement(answers);
       this.engine.setArrangement(arr);
-      this.field?.set(deriveVisual(answers));
+      this.scene?.set(deriveScene(answers));
       if (changed) this.updateProgress();
     });
     this.engine.setArrangement(deriveArrangement({}));
@@ -79,9 +93,12 @@ export class App {
     this.els.progress.append(...QUESTIONS.map(() => h('span')));
     document.addEventListener('keydown', (e) => this.onKey(e));
     window.addEventListener('pagehide', () => void this.engine.dispose());
+    // The masthead takes solid ground once content scrolls beneath it.
+    const onScroll = (): void => void document.body.classList.toggle('is-scrolled', window.scrollY > 8);
+    window.addEventListener('scroll', onScroll, { passive: true });
 
     this.renderIntro(false);
-    if (import.meta.env.DEV) (window as unknown as { __ss: unknown }).__ss = { app: this, engine: this.engine, store: this.store };
+    if (import.meta.env.DEV) (window as unknown as { __ss: unknown }).__ss = { app: this, engine: this.engine, store: this.store, scene: this.scene };
   }
 
   // ── Audio state ─────────────────────────────────────────────────────
@@ -188,7 +205,7 @@ export class App {
 
   private rippleAt(time: number): void {
     const delay = Math.max(0, (time - this.engine.currentTime) * 1000);
-    setTimeout(() => this.field?.rippleNow(), delay);
+    setTimeout(() => this.scene?.ripple(), delay);
   }
 
   // ── Navigation ──────────────────────────────────────────────────────
@@ -199,6 +216,7 @@ export class App {
     const swap = (): void => {
       cancelAnimationFrame(this.raf);
       this.view = view;
+      document.body.classList.remove('is-scrolled');
       if (view === 'intro') this.renderIntro(true);
       if (view === 'question') this.renderQuestion();
       if (view === 'reveal') this.renderReveal();
@@ -226,7 +244,7 @@ export class App {
       (c.radios?.[0] ?? c.focus)?.focus();
       return;
     }
-    this.field?.rippleNow();
+    this.scene?.ripple();
     if (this.editing) return this.backToTrack();
     if (this.index >= QUESTION_COUNT - 1) {
       this.go('reveal');
@@ -309,7 +327,7 @@ export class App {
     this.index = 0;
     if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);
     this.downloadUrl = null;
-    this.field?.set(DEFAULT_VISUAL);
+    this.scene?.set(DEFAULT_SCENE);
     this.go('intro');
   }
 
@@ -334,53 +352,68 @@ export class App {
 
   // ── Views ───────────────────────────────────────────────────────────
 
+  /** Tell the page and the scene which view is on screen. */
+  private stageFor(view: View): void {
+    document.body.dataset.view = view;
+    this.scene?.setStage(view);
+  }
+
   private renderIntro(focus: boolean): void {
     this.view = 'intro';
     this.current = null;
     this.revealUI = null;
+    this.stageFor('intro');
+    this.scene?.setProgress(0);
     this.els.controls.hidden = true;
     this.els.progress.classList.remove('is-visible');
+
+    // The round action: the main way in. Its ring answers the pointer.
     const begin = h(
       'button',
-      { class: 'btn btn--primary', type: 'button', 'data-enter': true, style: '--i:5' },
-      'Begin with sound',
-      h('span', { class: 'pulse', 'aria-hidden': 'true' }),
+      { class: 'round', type: 'button', 'data-cta': true },
+      this.audioOK ? h('span', { class: 'round__icon', 'aria-hidden': 'true' }, trusted(ICON.soundOn)) : null,
+      h('span', { class: 'round__main' }, 'Begin'),
+      this.audioOK ? h('span', { class: 'round__sub' }, 'with sound') : null,
     );
-    const silent = this.audioOK
-      ? h('button', { class: 'btn btn--ghost', type: 'button', 'data-enter': true, style: '--i:6' }, 'Begin without sound')
-      : h('button', { class: 'btn btn--primary', type: 'button', 'data-enter': true, style: '--i:5' }, 'Begin');
-    begin.addEventListener('click', () => void this.begin(true));
-    silent.addEventListener('click', () => void this.begin(false));
+    begin.addEventListener('click', () => void this.begin(this.audioOK));
+    const silent = this.audioOK ? h('button', { class: 'btn btn--ghost', type: 'button' }, 'Begin without sound') : null;
+    silent?.addEventListener('click', () => void this.begin(false));
 
+    const credit = (k: string, v: string): HTMLElement => h('div', null, h('dt', null, k), h('dd', null, v));
     const view = h(
       'section',
       { class: 'view intro', 'aria-labelledby': 'intro-title' },
-      h('div', { class: 'intro__meta', 'data-enter': true, style: '--i:0' },
-        h('p', { class: 'eyebrow' }, 'Fifteen questions, one track'),
-        h('p', { class: 'intro__line serif it' }, BRAND.line)),
-      h('h1', { class: 'intro__title', id: 'intro-title', tabindex: '-1' },
-        h('span', { class: 'intro__lead', 'data-enter': true, style: '--i:1' }, BRAND.invitation.lead),
-        h('span', { class: 'intro__follow', 'data-enter': true, style: '--i:2' }, BRAND.invitation.follow)),
-      h('div', { class: 'intro__foot' },
+      h('div', { class: 'intro__main' },
+        h('p', { class: 'intro__kicker', 'data-enter': true, style: '--i:0' }, BRAND.line),
+        h('h1', { class: 'intro__title display', id: 'intro-title', tabindex: '-1' },
+          h('span', { class: 'intro__lead', 'data-enter': true, style: '--i:1' }, BRAND.invitation.lead),
+          h('span', { class: 'intro__follow', 'data-enter': true, style: '--i:2' }, BRAND.invitation.follow)),
         h('p', { class: 'intro__body', 'data-enter': true, style: '--i:3' }, BRAND.invitation.body),
-        h('div', { class: 'intro__actions' }, this.audioOK ? begin : null, silent),
-        h('p', { class: 'intro__note', 'data-enter': true, style: '--i:7' },
-          this.audioOK
-            ? `Headphones recommended. Start with your volume low — it builds. You can mute or pause at any time. ${BRAND.privacy}`
-            : `Sound isn’t available in this browser, but the questions and your track’s portrait still work. ${BRAND.privacy}`)),
-      h('dl', { class: 'intro__credits', 'data-enter': true, style: '--i:8' },
-        h('dt', null, 'Key'), h('dd', null, KEY_LABEL),
-        h('dt', null, 'Tempo'), h('dd', null, `${BPM} BPM`),
-        h('dt', null, 'Genre'), h('dd', null, 'Bass house'),
-        h('dt', null, 'Time'), h('dd', null, 'Five minutes, give or take'),
-        h('dt', null, 'Made'), h('dd', null, 'Live, in your browser')),
+        h('div', { class: 'intro__actions', 'data-enter': true, style: '--i:4' },
+          begin,
+          h('div', { class: 'intro__alt' },
+            h('p', { class: 'intro__note' },
+              this.audioOK
+                ? 'Headphones recommended. Start with your volume low — it builds. You can mute or pause at any time.'
+                : 'Sound isn’t available in this browser, but the questions and your track’s portrait still work.'),
+            silent)),
+        h('p', { class: 'intro__privacy', 'data-enter': true, style: '--i:5' }, BRAND.privacy)),
+      h('dl', { class: 'intro__credits', 'data-enter': true, style: '--i:6' },
+        credit('Key', KEY_LABEL),
+        credit('Tempo', `${BPM} BPM`),
+        credit('Genre', 'Bass house'),
+        credit('Time', 'About five minutes'),
+        credit('Made', 'Live, in your browser')),
     );
     this.els.stage.replaceChildren(view);
+    this.scene?.setFocus(begin);
     if (focus) (view.querySelector('#intro-title') as HTMLElement).focus({ preventScroll: true });
   }
 
   private renderQuestion(): void {
     const q = QUESTIONS[this.index];
+    this.stageFor('question');
+    this.scene?.setProgress(this.index / (QUESTION_COUNT - 1));
     this.engine.setTyping(false);
     this.els.controls.hidden = false;
     this.els.progress.classList.add('is-visible');
@@ -400,10 +433,10 @@ export class App {
 
     const isLast = this.index === QUESTION_COUNT - 1;
     const cont = h('button', { class: 'btn btn--primary', type: 'submit' });
-    const backBtn = h('button', { class: 'btn btn--text', type: 'button' },
+    const backBtn = h('button', { class: 'btn btn--text btn--plain', type: 'button' },
       h('span', { class: 'btn__arrow btn__arrow--back', 'aria-hidden': 'true' }, '←'), ' Back');
     backBtn.addEventListener('click', () => this.back());
-    const backToTrack = h('button', { class: 'btn btn--text', type: 'button' }, 'Cancel');
+    const backToTrack = h('button', { class: 'btn btn--text btn--plain', type: 'button' }, 'Cancel');
     backToTrack.addEventListener('click', () => this.backToTrack());
 
     const hintText =
@@ -415,27 +448,30 @@ export class App {
       h('span', { class: 'tag' }, q.required ? 'Required' : 'Optional'),
       hintText);
 
+    const layer = q.layer.replace('Your words · ', 'Your words: ');
     const nowText = h('span', { class: 'q__now-text' });
     const now = h('p', { class: 'q__now', 'aria-live': 'polite', 'data-enter': true, style: '--i:8' },
-      h('span', { class: 'eyebrow' }, q.layer.startsWith('Your words') ? 'Your words' : q.layer), nowText);
+      h('span', { class: 'q__now-k' }, `${q.layer.startsWith('Your words') ? 'Your words' : q.layer}:`), nowText);
+    const keys = keysHint(q, control.radios?.length ?? 0);
 
     const form = h(
       'form',
-      { class: 'q__form', novalidate: true },
-      h('aside', { class: 'q__aside', 'data-enter': true, style: '--i:0' },
-        h('p', { class: 'q__num', 'aria-hidden': 'true' }, String(this.index + 1).padStart(2, '0')),
-        h('p', { class: 'q__of eyebrow' }, h('span', { class: 'sr-only' }, `Question ${this.index + 1} `), `of ${QUESTION_COUNT}`),
-        h('p', { class: 'q__layer eyebrow' }, h('span', { class: 'q__layer-k' }, 'Writes'), h('b', null, q.layer.replace('Your words · ', 'Your words: ')))),
-      h('div', { class: 'q__main' },
-        h('h2', { class: 'q__prompt', id: 'q-title', tabindex: '-1', 'data-enter': true, style: '--i:1' }, emphasis(q.prompt)),
-        hint,
-        h('div', { class: 'q__control' }, control.el),
-        now,
-        h('div', { class: 'q__nav' },
-          this.editing ? backToTrack : this.index > 0 ? backBtn : h('span', { class: 'q__keys' }, keysHint(q, control.radios?.length ?? 0)),
-          h('div', { class: 'q__nav-end' },
-            this.index > 0 && !this.editing ? h('span', { class: 'q__keys' }, keysHint(q, control.radios?.length ?? 0)) : null,
-            cont))),
+      { class: 'q__sheet', novalidate: true },
+      h('header', { class: 'q__head', 'data-enter': true, style: '--i:0' },
+        h('p', { class: 'q__count' },
+          h('span', { class: 'q__num', 'aria-hidden': 'true' }, String(this.index + 1).padStart(2, '0')),
+          h('span', { class: 'q__of', 'aria-hidden': 'true' }, `of ${QUESTION_COUNT}`),
+          h('span', { class: 'sr-only' }, `Question ${this.index + 1} of ${QUESTION_COUNT}`)),
+        h('p', { class: 'q__layer' }, h('span', { class: 'q__layer-k' }, 'Writes '), h('b', null, layer))),
+      h('h2', { class: 'q__prompt', id: 'q-title', tabindex: '-1', 'data-enter': true, style: '--i:1' }, emphasis(q.prompt)),
+      hint,
+      h('div', { class: 'q__control' }, control.el),
+      now,
+      h('div', { class: 'q__nav' },
+        this.editing ? backToTrack : this.index > 0 ? backBtn : keys ? h('span', { class: 'q__keys' }, keys) : h('span'),
+        h('div', { class: 'q__nav-end' },
+          this.index > 0 && !this.editing && keys ? h('span', { class: 'q__keys' }, keysHint(q, control.radios?.length ?? 0)) : null,
+          cont)),
     );
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -447,6 +483,7 @@ export class App {
     this.updateQuestionState(value);
     cont.dataset.last = String(isLast);
     this.els.stage.replaceChildren(view);
+    this.scene?.setFocus(cont);
     this.announce(`Question ${this.index + 1} of ${QUESTION_COUNT}`);
     const target = control.focus ?? (view.querySelector('#q-title') as HTMLElement);
     target.focus({ preventScroll: true });
@@ -455,7 +492,7 @@ export class App {
   private answer(q: Question, v: AnswerValue | undefined): void {
     const before = this.store.value(q.id);
     this.store.set(q.id, v);
-    if (q.kind !== 'text' && q.kind !== 'range' && before !== v) this.field?.rippleNow();
+    if (q.kind !== 'text' && q.kind !== 'range' && before !== v) this.scene?.ripple();
     if (this.current?.q.id === q.id) this.updateQuestionState(v);
   }
 
@@ -515,22 +552,23 @@ export class App {
 
   private renderReveal(): void {
     this.current = null;
+    this.stageFor('reveal');
+    // The camera steps back to show the whole piece.
+    this.scene?.setProgress(0);
     this.engine.setTyping(false);
     this.els.controls.hidden = false;
     this.els.progress.classList.remove('is-visible');
     const answers = this.store.get();
     const name = trackName(answers);
 
-    const play = h('button', { class: 'player__play', type: 'button' });
+    const play = h('button', { class: 'round player__play', type: 'button', 'data-cta': true });
     play.addEventListener('click', () => void this.playButton());
     const replay = h('button', { class: 'btn btn--ghost', type: 'button' }, trusted(ICON.replay), 'Replay');
     replay.addEventListener('click', () => void this.replay());
-    replay.querySelector('svg')?.setAttribute('style', 'width:.8rem;height:.8rem;fill:currentColor');
 
-    const secs = PIECE_MAP.map((s) =>
-      h('div', { class: 'timeline__sec', style: `flex:${s.to - s.from}`, 'data-short': s.label[0] }, s.label));
+    const secs = PIECE_MAP.map((s) => h('div', { class: 'timeline__sec', style: `flex:${s.to - s.from}` }, s.label));
     const head = h('div', { class: 'timeline__head', 'aria-hidden': 'true' });
-    const bar = h('div', { class: 'timeline__bar' }, secs, head);
+    const bar = h('div', { class: 'timeline__bar', 'aria-hidden': 'true' }, secs, head);
     const clock = h('span', null, `0:00 / ${fmt(PIECE_SECONDS)}`);
     const nowLabel = h('span', { class: 'timeline__now' });
     const time = h('p', { class: 'timeline__time' }, clock, nowLabel);
@@ -555,33 +593,36 @@ export class App {
     const view = h(
       'section',
       { class: 'view reveal', 'aria-labelledby': 'track-title' },
-      h('header', { class: 'reveal__head' },
+      h('div', { class: 'reveal__hero' },
         h('p', { class: 'eyebrow', 'data-enter': true, style: '--i:0' }, `Your track · ${name.catalog}`),
-        h('h1', { class: 'reveal__title', id: 'track-title', tabindex: '-1', 'data-enter': true, style: '--i:1' }, name.title),
-        h('p', { class: 'reveal__mix', 'data-enter': true, style: '--i:2' }, `(${name.mix})`),
+        h('h1', { class: 'reveal__title display', id: 'track-title', tabindex: '-1', 'data-enter': true, style: '--i:1' }, name.title),
+        h('p', { class: 'reveal__mix', 'data-enter': true, style: '--i:2' }, name.mix),
         h('p', { class: 'reveal__meta', 'data-enter': true, style: '--i:3' },
-          h('span', null, KEY_LABEL), h('span', null, `${BPM} BPM`), h('span', null, fmt(PIECE_SECONDS)), h('span', null, 'Composed from your answers'))),
-      h('div', { class: 'player', 'data-enter': true, style: '--i:4' },
-        play,
-        h('div', { class: 'timeline' }, bar, time),
-        actions),
-      h('p', { class: 'reveal__line', 'data-enter': true, style: '--i:5' }, 'Every sound in it came from something you chose.'),
-      h('section', { class: 'label', 'aria-labelledby': 'label-title', 'data-enter': true, style: '--i:6' },
-        h('div', { class: 'label__head' },
-          h('h2', { class: 'label__title', id: 'label-title' }, 'Composition'),
-          h('p', { class: 'label__care' }, `${name.title} (${name.mix}) · ${name.catalog}`)),
-        h('ol', { class: 'label__rows' }, rows),
-        h('div', { class: 'label__foot' },
-          h('span', null, `Made in ${KEY_LABEL} at ${BPM} BPM. Care: play loud, wear often.`),
-          h('span', null, BRAND.name))),
-      h('footer', { class: 'reveal__foot' },
-        h('p', { class: 'reveal__privacy' },
-          `${BRAND.line} Composed entirely in this browser tab. Your answers were never sent anywhere, and they’re gone when you close the page.`),
-        restart),
+          h('span', null, KEY_LABEL), h('span', null, `${BPM} BPM`), h('span', null, fmt(PIECE_SECONDS)), h('span', null, 'Composed from your answers')),
+        h('div', { class: 'player', 'data-enter': true, style: '--i:4' },
+          play,
+          h('div', { class: 'timeline' }, bar, time),
+          actions)),
+      h('div', { class: 'reveal__body' },
+        h('p', { class: 'reveal__line' }, 'Every sound in it came from something you chose.'),
+        h('section', { class: 'label', 'aria-labelledby': 'label-title' },
+          h('div', { class: 'label__head' },
+            h('h2', { class: 'label__title', id: 'label-title' }, 'Composition'),
+            h('p', { class: 'label__care' }, `${name.title} (${name.mix}) · ${name.catalog}`)),
+          h('ol', { class: 'label__rows' }, rows),
+          h('div', { class: 'label__foot' },
+            h('span', null, `Made in ${KEY_LABEL} at ${BPM} BPM. Care: play loud, wear often.`),
+            h('span', null, BRAND.name))),
+        h('footer', { class: 'reveal__foot' },
+          h('p', { class: 'reveal__privacy' },
+            `${BRAND.line} Composed entirely in this browser tab. Your answers were never sent anywhere, and they’re gone when you close the page.`),
+          restart)),
     );
 
     this.revealUI = { play, head, bar, secs, time: clock, now: nowLabel };
+    this.section = -1;
     this.els.stage.replaceChildren(view);
+    this.scene?.setFocus(play);
     this.renderControls();
     this.renderPlayer();
     this.startTimeline();
@@ -637,6 +678,7 @@ export class App {
     const playing = this.piece === 'playing' || this.piece === 'queued';
     ui.play.replaceChildren(trusted(playing ? ICON.pause : ICON.play));
     ui.play.setAttribute('aria-label', playing ? 'Pause your track' : this.piece === 'ended' ? 'Play your track again' : 'Play your track');
+    if (!playing) this.scene?.setEnergy(0.6);
   }
 
   private startTimeline(): void {
@@ -651,12 +693,21 @@ export class App {
       const bar = (pos / PIECE_SECONDS) * 28;
       const live = this.piece !== 'ended' && pos > 0;
       let label = '';
+      let section = -1;
       PIECE_MAP.forEach((s, i) => {
         const now = live && bar >= s.from && bar < s.to;
         ui.secs[i].classList.toggle('is-now', now);
-        if (now) label = s.label;
+        if (now) {
+          label = s.label;
+          section = i;
+        }
       });
       ui.now.textContent = label;
+      // The scene follows the arrangement: calmer in the break, fuller in the drops.
+      if (section !== this.section) {
+        this.section = section;
+        if (section >= 0) this.scene?.setEnergy(SECTION_ENERGY[PIECE_MAP[section].label] ?? 0.7);
+      }
       if (this.piece === 'playing' || this.piece === 'queued') this.raf = requestAnimationFrame(tick);
     };
     tick();

@@ -1,6 +1,6 @@
 # StickySound — *A feeling, in your own frequency.*
 
-An immersive brand experience for a fictional fashion and culture label. You answer fifteen editorial questions, one at a time, and every answer writes part of a bass-house track. The track is composed live in the browser while you answer. At the end it plays back as a finished piece with its own title, a "composition label" showing what each answer did, and a WAV download.
+An immersive brand experience for a fictional fashion and culture label, staged as a campaign you walk through. A full-screen scene — one length of fabric under one light — sits behind an editorial interface. You answer fifteen questions, one at a time, and every answer writes part of a bass-house track and changes the cloth, its colour or the light. The track is composed live in the browser while you answer. At the end it plays back as a finished piece with its own title, a "composition label" showing what each answer did, and a WAV download.
 
 There is no account, no form backend and no microphone. Answers stay in memory for the session and are never sent anywhere.
 
@@ -32,25 +32,25 @@ npm run preview    # serve the production build
 npm run check      # type-check only
 ```
 
-The production build is fully static (≈29 kB gzipped JS + 9 kB CSS + self-hosted fonts), so `dist/` can be hosted anywhere. It makes no network requests beyond its own files.
+The production build is fully static (JS, CSS and self-hosted fonts only), so `dist/` can be hosted anywhere. It makes no network requests beyond its own files.
 
 ## The journey
 
-1. **Invitation** — "Tell us what moves you. Hear what comes back."
-   - Two explicit starts: *Begin with sound* or *Begin without sound*.
-   - No audio is created before that click.
-   - A headphone/volume note sits beside the buttons without blocking them.
+1. **Invitation** — a campaign poster over the scene.
+   - Masthead: the wordmark, the campaign number and a short line; sound and transport controls join it once the journey starts.
+   - A strong message ("Tell us what moves you. / Hear what comes back."), one paragraph, and a **round "Begin with sound"** action, with *Begin without sound* beside it.
+   - No audio is created before that click. The interface fades in only once the scene's first frame is on screen.
 2. **Fifteen questions**, one per screen, in four forms:
    - single choice: list, scattered words, rhythm patterns, the final stack;
-   - visual choice: places, materials, hours, colours;
+   - visual choice: places, materials, hours, colours (labels always sit under the pictures);
    - two ranges;
    - three open-text answers.
 
-   Each screen shows which layer of the track it writes. A live line ("The bass — A warm, saturated bass. Already broken in.") says what your answer just did. Required and optional questions are labelled. Back, Continue and Skip are always available. Progress is a quiet hairline under the masthead.
-3. **Reveal**
+   Each screen shows its number, which layer of the track it writes, and whether it's required. A live line ("The bass: A warm, saturated bass. Already broken in.") says what your answer just did. Back and Continue/Skip sit in a navigation bar that stays on screen. Progress is fifteen segments under the masthead (the current one is taller as well as coloured).
+3. **Reveal** — the campaign's last page.
    - A 28-bar arrangement (lift → drop → break → lift → drop → outro, ~54 s) starts on the next bar line.
-   - A title derived from your answers (e.g. *Lamplight in Leather (Magnetic Mix)*), a play/pause/replay player with a section timeline, and a genuine WAV download.
-   - A composition label lists every answer and what it did to the track. Each row has **Change**: you hear the loop while editing, then *Back to my track* replays the updated piece.
+   - A title derived from your answers (e.g. *Lamplight in Leather*, *Magnetic Mix*), a round play/pause button, a section timeline, Replay and a genuine WAV download.
+   - Below, on solid ground: a composition label lists every answer and what it did to the track. Each row has **Change**: you hear the loop while editing, then *Back to my track* replays the updated piece.
 
 Persistent masthead controls: **Sound on/off** (instant mute, including notes already scheduled), **Pause/Play**, and **Start over** (asks once to confirm, then clears everything and closes the transport cleanly).
 
@@ -108,8 +108,8 @@ src/
     engine.ts          real-time transport: Worker clock + lookahead scheduling
     render.ts          offline render of the piece + WAV encoder
   visual/
-    params.ts          answers → visual parameters
-    field.ts           canvas "thread curtain" driven by the analyser + grain
+    params.ts          answers → scene parameters (cloth, light, motion)
+    scene.ts           full-screen WebGL fabric scene, CSS fallback, grain
   ui/
     app.ts             controller: views, controls, reveal, download
     question.ts        per-type question renderers (all native inputs)
@@ -122,27 +122,56 @@ Scheduling uses the standard Web Audio lookahead pattern. A Worker ticks every 2
 
 The download renders the same score through the same voices on an `OfflineAudioContext`, scheduled incrementally with `suspend()`. On the test machine it took ≈12 s for 58 s of audio, with live playback continuing during the render. The result is encoded as 16-bit 44.1 kHz stereo WAV. Nothing is pre-recorded and nothing is faked: if `OfflineAudioContext` is unavailable, the download button is not shown.
 
-The thread curtain is the composition made visible:
-- the kick pushes threads away from the light;
-- hats brighten them;
-- each answer moves the light, colour, drape and texture, and sends one ripple.
+## The scene
+
+`src/visual/scene.ts` draws one length of draped fabric under one light with a small WebGL fragment shader (a height field of uneven folds, lit with diffuse, specular and a satin sheen). It is a smooth shaded surface with no lines or fine pattern, so it can't cross letters or shimmer.
+
+- **Answers** change it physically (`src/visual/params.ts`): place sets where the light sits and how the cloth falls; material sets sheen, gloss and crispness; hour and place set the light's colour and height; colour dyes the cloth; pace sets the drift; edge sharpens the pleats and the grain. Changes ease over about two seconds, and exposure is normalised so no answer brightens or darkens the screen suddenly.
+- **Music**: the kick breathes through the cloth from the light outward; each answer sends one slow ripple; during the reveal the drift follows the arrangement (fuller in the drops, calmer in the break).
+- **Progress**: the camera moves closer as you answer, then steps back for the reveal.
+- **Pointer**: it leans the light a little. Nearing the main action (the round Begin, Continue, the round Play) calms and slows the scene, and the action answers with a ring or halo.
+- **Scroll**: a slight parallax.
+- It renders at half resolution (the surface is soft) and pauses when the tab is hidden. Without WebGL a CSS gradient stands in, driven by the same parameters.
+
+### Readability rules
+
+Text never sits directly on the scene:
+- Each view has a fixed veil, cross-faded between views, that keeps the text side dark. The scene stays open elsewhere.
+- Questions and the reveal's composition sit on an opaque sheet. On phones the scene is a band at the top and the sheet scrolls over it.
+- Masthead controls carry their own solid background. The masthead turns solid once content scrolls beneath it.
+- Grain belongs to the scene, under the veils.
+
+Type:
+- Display: **Fraunces** at a fixed, sturdy optical size and weight (titles, the question number, the final options).
+- Text: **Archivo** for questions, choices, controls and everything useful.
+- Buttons are sentence case. Spaced capitals are kept to a few small labels.
+
+Contrast was measured, not estimated. The probe renders each state with text made transparent, samples the real background under every text run (scene included, over several frames) and computes the WCAG ratio. Across intro, questions (empty, answered, hover), reveal and composition, with a pale scene and a warm one, at 1440×900, 1280×720, 1024×768 and 390×844, the lowest ratio for text at rest was 6.2:1. Most text is above 9:1.
 
 ## Privacy and accessibility
 
 - No microphone, no analytics, no external requests. Answers live in memory and are gone when the page closes; nothing is stored locally.
 - The copy describes the track, never the person.
-- All controls are native (`button`, radio, range, `textarea`/`input`), with visible focus, labelled fieldsets, `aria-pressed` on the sound toggle, `aria-valuetext` on ranges, and a polite live region for question changes and state.
+- All controls are native (`button`, radio, range, `textarea`/`input`), with:
+  - a 3 px focus outline;
+  - labelled fieldsets;
+  - `aria-pressed` on the sound toggle;
+  - `aria-valuetext` on ranges;
+  - a polite live region for question changes and state.
+- A chosen option is shown by shape as well as colour: a filled key box, a tick, a heavier label and a bar.
 - Keyboard shortcuts:
   - `A`–`F` choose an option and `Enter` continues;
   - arrow keys move ranges;
   - in text answers, `Enter` continues and `Shift+Enter` adds a new line.
-- `prefers-reduced-motion`: no entrance motion or grain animation, and the field renders still frames that change only when an answer changes.
-- Mobile-first with no horizontal overflow (checked at 390 px wide). On narrow screens the navigation is pinned to the bottom of the screen.
+- `prefers-reduced-motion`:
+  - no entrance movement, breathing ring, ripples or pointer motion;
+  - the scene renders still frames only while an answer settles, then stops.
+- Mobile-first with no horizontal overflow, overlapping or clipped text. This was checked by an automated sweep of every view at 13 sizes from 1440 to 320 px wide. On phones the navigation stays pinned to the bottom of the screen.
 - If Web Audio is unavailable, the whole journey and the composition label still work and the sound controls are hidden. If the browser keeps audio suspended, a message explains it and sound can be retried from the masthead.
 
 ## Rebranding
 
-Change `src/brand.ts` (name, line, campaign, invitation copy, privacy line, colours) and the questions/effect copy in `src/data/questions.ts`. The fonts are Bodoni Moda and Archivo (both SIL OFL, self-hosted via Fontsource); swap them in `src/main.ts` and the `--serif`/`--sans` tokens in `src/styles/base.css`.
+Change `src/brand.ts` (name, line, campaign, invitation copy, privacy line, colours) and the questions/effect copy in `src/data/questions.ts`. The fonts are Fraunces and Archivo (both SIL OFL, self-hosted via Fontsource); swap them in `src/main.ts` and the `--display`/`--sans` tokens in `src/styles/base.css`.
 
 ## Known limitations
 
@@ -150,3 +179,4 @@ Change `src/brand.ts` (name, line, campaign, invitation copy, privacy line, colo
 - Synthesis is real-time on the main audio thread. On low-end phones a full drop could glitch. The voices were slimmed for this, but it has not been tested on physical low-end devices.
 - iOS Safari: sound follows the ring/silent switch unless the browser supports `navigator.audioSession` (requested when available). It has not been tested on a physical iPhone.
 - The piece is ~54 s. It is a proof of concept, not a full-length track.
+- The scene was checked in headless Chromium with a software GPU (SwiftShader), at desktop and phone sizes. It has not been profiled on a physical phone. It renders at half resolution and stops when the tab is hidden, but battery and frame rate on low-end devices are unmeasured.
