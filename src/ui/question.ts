@@ -5,19 +5,19 @@
  */
 import type { ChoiceQuestion, Option, Question, RangeQuestion, TextQuestion, VisualQuestion } from '../data/questions';
 import { rangeBand } from '../data/questions';
-import type { Answers, AnswerValue } from '../state/store';
-import { deriveArrangement } from '../music/mapping';
-import { accentMask, counterLine, hiddenLine, ladderIndex } from '../music/text';
-import { noteName } from '../music/theory';
+import type { AnswerValue } from '../state/store';
+import { ladderIndex } from '../music/text';
 import { h, svg, trusted } from './dom';
 
 export interface QuestionContext {
   q: Question;
   value: AnswerValue | undefined;
-  answers: Answers;
   change(value: AnswerValue | undefined): void;
   keystroke(ch: string): void;
-  typing(active: boolean): void;
+  /** Pointer resting on option `i` (mouse or pen; touch selects directly). */
+  hover(i: number): void;
+  /** The slider moved (0–100). */
+  slide(value: number): void;
   submit(): void;
 }
 
@@ -65,32 +65,25 @@ function choice(ctx: QuestionContext, q: ChoiceQuestion): Rendered {
   const items = q.options.map((o, i) => {
     const input = radio(ctx, o);
     radios.push(input);
-    const extra = q.layout === 'pattern' ? steps(ctx.answers, o.id) : null;
-    return h(
+    return hoverable(ctx, i, h(
       'label',
       { class: 'opt', 'data-enter': true, style: `--i:${i + 3}` },
       input,
       h('span', { class: 'opt__key', 'aria-hidden': 'true' }, KEYS[i]),
       h('span', { class: 'opt__label' }, o.label),
-      extra ?? (q.layout === 'scatter' ? null : h('span', { class: 'tick', 'aria-hidden': 'true' })),
-    );
+      q.layout === 'scatter' ? null : h('span', { class: 'tick', 'aria-hidden': 'true' }),
+    ));
   });
-  const cls = { list: 'list', scatter: 'scatter', pattern: 'list pattern', stack: 'list stack' }[q.layout];
+  const cls = { list: 'list', scatter: 'scatter', stack: 'list stack' }[q.layout];
   return { el: group(cls, items), radios };
 }
 
-/** The real bassline for a rhythm option, drawn as sixteen steps. */
-function steps(answers: Answers, rhythm: string): HTMLElement {
-  const pattern = deriveArrangement({ ...answers, rhythm }).bassPattern;
-  const cells: HTMLElement[] = [];
-  for (let i = 0; i < 16; i++) {
-    const note = pattern.find((n) => i >= n.step && i < n.step + n.len);
-    const cls = [i % 4 === 0 ? 'is-beat' : '', note ? 'on' : '', note && i !== note.step ? 'is-long' : '']
-      .filter(Boolean)
-      .join(' ');
-    cells.push(h('i', { class: cls }));
-  }
-  return h('span', { class: 'steps', 'aria-hidden': 'true' }, cells);
+/** Resting the pointer on an option plays its note (not on touch: a tap selects). */
+function hoverable(ctx: QuestionContext, i: number, el: HTMLElement): HTMLElement {
+  el.addEventListener('pointerenter', (e) => {
+    if (e.pointerType === 'mouse' || e.pointerType === 'pen') ctx.hover(i);
+  });
+  return el;
 }
 
 // ── Visual choices ───────────────────────────────────────────────────────
@@ -132,6 +125,8 @@ function visual(ctx: QuestionContext, q: VisualQuestion): Rendered {
       h('span', { class: 'opt__caption' }, key, ...text);
     const label = h('span', { class: 'opt__label' }, o.label);
     const attrs = { class: 'opt', 'data-enter': true, style: `--i:${i + 3}` };
+    return hoverable(ctx, i, card());
+    function card(): HTMLElement {
     switch (q.kind) {
       case 'visual':
         return h('label', attrs, input, h('span', { class: 'place__img', 'aria-hidden': 'true' }, trusted(SCENES[o.id] ?? ''), badge()), caption(label));
@@ -159,6 +154,7 @@ function visual(ctx: QuestionContext, q: VisualQuestion): Rendered {
           ),
           caption(label),
         );
+    }
     }
   });
 
@@ -218,6 +214,7 @@ function range(ctx: QuestionContext, q: RangeQuestion): Rendered {
   input.addEventListener('input', () => {
     const v = Number(input.value);
     paint(v);
+    ctx.slide(v);
     ctx.change(v);
   });
   const ticks = h('div', { class: 'range__ticks', 'aria-hidden': 'true' }, [0, 1, 2, 3, 4].map(() => h('i')));
@@ -240,48 +237,25 @@ function text(ctx: QuestionContext, q: TextQuestion): Rendered {
     : h('input', { type: 'text', maxlength: q.maxLength, enterkeyhint: 'next' });
   Object.assign(field, { value, placeholder: q.placeholder, className: 'write__field', spellcheck: true });
   field.setAttribute('aria-labelledby', 'q-title');
-  field.setAttribute('aria-describedby', 'q-hint q-trace-notes');
+  field.setAttribute('aria-describedby', 'q-hint');
   field.setAttribute('autocomplete', 'off');
 
   const count = h('span', { class: 'write__count', 'aria-hidden': 'true' });
   const trace = svg('svg', { class: 'trace', viewBox: `0 0 ${q.maxLength * 6} 52`, preserveAspectRatio: 'xMinYMid meet', 'aria-hidden': 'true' });
-  const notes = h('p', { class: 'trace__notes', id: 'q-trace-notes' });
 
+  // Every letter is a note on the F minor ladder: the trace draws them.
   let lastLen = value.length;
   const draw = (): void => {
     const t = field.value;
     count.textContent = `${t.length} / ${q.maxLength}`;
     trace.replaceChildren();
-    // Readable at any width: the trace only zooms out once the words are long.
-    const span = q.id === 'dressed' ? q.maxLength * 6 : Math.max(48, t.length + 4) * 6;
+    const span = Math.max(48, t.length + 4) * 6;
     trace.setAttribute('viewBox', `0 0 ${span} 52`);
-    if (q.id === 'dressed') {
-      // Accents: sixteen steps, lit where your words land.
-      const mask = accentMask(t);
-      const cell = (q.maxLength * 6) / 16;
-      mask.forEach((on, i) => {
-        trace.append(svg('rect', { x: i * cell + 2, y: on ? 14 : 34, width: cell - 6, height: on ? 24 : 4, class: on ? 'is-note' : '' }));
-      });
-      const steps = mask.map((on, i) => (on ? i + 1 : 0)).filter(Boolean);
-      notes.textContent = t.trim() ? `Accents on step${steps.length > 1 ? 's' : ''} ${steps.join(' · ')}` : '';
-    } else {
-      trace.append(svg('line', { x1: 0, y1: 50, x2: span, y2: 50 }));
-      const starts = new Set<number>();
-      let prevLetter = false;
-      for (let i = 0; i < t.length; i++) {
-        const isLetter = /[\p{L}\p{N}'’]/u.test(t[i]);
-        if (isLetter && !prevLetter) starts.add(i);
-        prevLetter = isLetter;
-      }
-      for (let i = 0; i < t.length; i++) {
-        const idx = ladderIndex(t[i]);
-        if (idx === null) continue;
-        const cls = [starts.has(i) && q.id === 'returning' ? 'is-note' : '', i >= lastLen ? 'is-fresh' : ''].join(' ').trim();
-        trace.append(svg('rect', { x: i * 6, y: 40 - idx * 4, width: 5, height: 5, rx: 1, class: cls }));
-      }
-      const line = q.id === 'returning' ? counterLine(t) : hiddenLine(t);
-      const names = line.map((n) => noteName(n.midi)).join(' · ');
-      notes.textContent = names ? `${q.id === 'returning' ? 'Counter-melody' : 'Hidden line'}: ${names}` : '';
+    trace.append(svg('line', { x1: 0, y1: 50, x2: span, y2: 50 }));
+    for (let i = 0; i < t.length; i++) {
+      const idx = ladderIndex(t[i]);
+      if (idx === null) continue;
+      trace.append(svg('rect', { x: i * 6, y: 40 - idx * 4, width: 5, height: 5, rx: 1, class: i >= lastLen ? 'is-fresh' : '' }));
     }
     lastLen = t.length;
   };
@@ -310,8 +284,6 @@ function text(ctx: QuestionContext, q: TextQuestion): Rendered {
       ctx.submit();
     }
   });
-  field.addEventListener('focus', () => ctx.typing(true));
-  field.addEventListener('blur', () => ctx.typing(false));
 
   const el = h(
     'div',
@@ -321,7 +293,6 @@ function text(ctx: QuestionContext, q: TextQuestion): Rendered {
       h('span', null, q.multiline ? 'Enter to continue · Shift + Enter for a new line' : 'Enter to continue'),
       count),
     trace,
-    notes,
   );
   return { el, focus: field };
 }

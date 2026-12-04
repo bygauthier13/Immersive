@@ -7,13 +7,15 @@ export const BRAND = {
   name: 'StickySound',
   line: 'A feeling, in your own frequency.',
   campaign: 'Campaign Nº 01',
-  season: 'Bass house, made to measure',
+  season: 'One track, fifteen parts',
   catalogPrefix: 'SS',
+  /** Folder under public/tracks/ holding the manifest and audio. */
+  track: '01-f-minor',
   invitation: {
     lead: 'Tell us what moves you.',
     follow: 'Hear what comes back.',
     body:
-      'Fifteen questions, one at a time. Every answer writes part of a bass-house track, composed live in your browser as you go.',
+      'Fifteen questions, one at a time, each over its own part of an original bass-house track. Answer all fifteen and the whole track is yours to keep.',
   },
   privacy: 'Nothing you write leaves this page.',
   colors: {

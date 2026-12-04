@@ -1,53 +1,82 @@
 /**
  * The experience controller: one continuous journey
  *   invitation → fifteen questions → reveal
- * wiring answers (store) to sound (engine) and image (scene).
  *
- * The scene fills the screen behind everything; each view decides where
- * its text sits (on a calm veil or an opaque sheet) and tells the scene
- * which stage it is, how far along the journey is, and which action is the
- * main one (nearing it calms the scene).
+ * The music leads. Each question plays over its own section of the track,
+ * which loops while the question is on screen. Questions write themselves in
+ * on the section's downbeat. Answering doesn't cut the music: the question
+ * steps back, the loop plays to its end, and the next section (through a
+ * build-up, where the producer placed one) brings the next question with it.
+ *
+ * Without sound (never started, muted or paused) nothing waits: the
+ * interface moves at once and the music, if any, catches up on the next bar.
  */
 import { BRAND } from '../brand';
 import { QUESTIONS, QUESTION_COUNT, type Question } from '../data/questions';
 import { AnswerStore, type AnswerValue } from '../state/store';
-import { Engine, type EngineEvent } from '../music/engine';
-import { deriveArrangement } from '../music/mapping';
-import { PIECE_MAP, PIECE_SECONDS } from '../music/score';
-import { encodeWav, renderPiece } from '../music/render';
-import { BPM, KEY_LABEL } from '../music/theory';
+import { loadManifest, Player, type Manifest, type PlayerEvent } from '../music/player';
+import { KEY_LABEL } from '../music/theory';
 import { Scene, type Pulse } from '../visual/scene';
 import { DEFAULT_SCENE, deriveScene } from '../visual/params';
 import { emphasis, h, ICON, plain, trusted } from './dom';
-import { describe, portrait, trackName } from './portrait';
+import { answerText, trackName } from './portrait';
 import { renderControl, type Rendered } from './question';
+import { typewriter, type Typing } from './typewriter';
 
 type View = 'intro' | 'question' | 'reveal';
-type PieceState = 'idle' | 'queued' | 'playing' | 'paused' | 'ended';
+type SongState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended';
 
 const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** How lively the scene is in each section of the piece. */
-const SECTION_ENERGY: Record<string, number> = { Lift: 0.7, Drop: 1, Break: 0.45, Outro: 0.5 };
 const fmt = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+/** One colour per part, echoing the session's colour code (brown for the build-ups). */
+const PART_COLORS = [
+  '#c8501c', '#c96a1e', '#c98a22', '#c4a526', '#6b3a26', '#b5c22a', '#84c22a', '#45b83a', '#6b3a26',
+  '#3fbf7a', '#3fbfa6', '#3fb8c8', '#3d86d0', '#4a4fd6', '#6a45d6', '#8f45d6', '#c445c8',
+];
+
+interface Current extends Rendered {
+  q: Question;
+  view: HTMLElement;
+  form: HTMLFormElement;
+  cont: HTMLButtonElement;
+  hint: HTMLElement;
+  wait: HTMLElement;
+  waitText: HTMLElement;
+  waitLine: HTMLElement;
+}
+
+interface Departure {
+  token: number;
+  /** Part that brings the next view (null: the end of the track). */
+  target: number | null;
+  transition: number;
+  then: () => void;
+  from: number;
+  until: number;
+  raf: number;
+  fired: boolean;
+}
 
 export class App {
   private store = new AnswerStore();
-  private engine = new Engine();
+  private manifest: Manifest | null = null;
+  private player: Player | null = null;
   private scene: Scene | null = null;
   private view: View = 'intro';
   private index = 0;
-  private editing = false;
   private sound: 'on' | 'off' = 'off';
   private paused = false;
-  private piece: PieceState = 'idle';
-  private readonly audioOK = Engine.supported();
-  private readonly offlineOK = typeof OfflineAudioContext !== 'undefined';
-  private current: (Rendered & { q: Question; now: HTMLElement; nowText: HTMLElement; cont: HTMLButtonElement; hint: HTMLElement }) | null = null;
-  private section = -1;
+  private song: SongState = 'idle';
+  private current: Current | null = null;
+  private typing: Typing | null = null;
+  private departure: Departure | null = null;
+  private token = 0;
   private revealUI: { play: HTMLButtonElement; head: HTMLElement; bar: HTMLElement; secs: HTMLElement[]; time: HTMLElement; now: HTMLElement } | null = null;
   private raf = 0;
   private confirmTimer = 0;
   private downloadUrl: string | null = null;
+  private base = new URL(`tracks/${BRAND.track}/`, document.baseURI).href;
 
   private els = {
     stage: document.getElementById('stage') as HTMLElement,
@@ -77,152 +106,194 @@ export class App {
     setTimeout(boot, 1800);
 
     this.store.subscribe((answers, changed) => {
-      const arr = deriveArrangement(answers);
-      this.engine.setArrangement(arr);
       this.scene?.set(deriveScene(answers));
       if (changed) this.updateProgress();
     });
-    this.engine.setArrangement(deriveArrangement({}));
-    this.engine.onEvent = (e) => this.onEngine(e);
 
-    this.ui.sound.addEventListener('click', () => this.toggleSound());
-    this.ui.pause.addEventListener('click', () => this.togglePause());
+    this.ui.sound.addEventListener('click', () => void this.toggleSound());
+    this.ui.pause.addEventListener('click', () => void this.togglePause());
     this.ui.restart.addEventListener('click', () => this.confirmRestart());
     this.resetRestartButton();
     this.els.controls.append(this.ui.sound, this.ui.pause, this.ui.restart);
     this.els.progress.append(...QUESTIONS.map(() => h('span')));
     document.addEventListener('keydown', (e) => this.onKey(e));
-    window.addEventListener('pagehide', () => void this.engine.dispose());
-    // The masthead takes solid ground once content scrolls beneath it.
+    window.addEventListener('pagehide', () => void this.player?.dispose());
     const onScroll = (): void => void document.body.classList.toggle('is-scrolled', window.scrollY > 8);
     window.addEventListener('scroll', onScroll, { passive: true });
 
     this.renderIntro(false);
-    if (import.meta.env.DEV) (window as unknown as { __ss: unknown }).__ss = { app: this, engine: this.engine, store: this.store, scene: this.scene };
+    void loadManifest(this.base + 'manifest.json').then((m) => {
+      this.manifest = m;
+      if (m) {
+        document.documentElement.style.setProperty('--beat', `${60 / m.bpm}s`);
+        if (Player.supported()) {
+          this.player = new Player(m, this.base);
+          this.player.onEvent = (e) => this.onPlayer(e);
+        }
+      }
+      if (this.view === 'intro') this.renderIntro(false);
+    });
+    if (import.meta.env.DEV) (window as unknown as { __ss: unknown }).__ss = { app: this, store: this.store, scene: this.scene, player: () => this.player };
+  }
+
+  private get audioOK(): boolean {
+    return !!this.player;
+  }
+  private get bpm(): number {
+    return this.manifest?.bpm ?? 130;
+  }
+  /** The music is playing and audible: the interface follows its phrases. */
+  private get live(): boolean {
+    return !!this.player && this.sound === 'on' && !this.paused && this.player.ready && this.player.looping;
   }
 
   // ── Audio state ─────────────────────────────────────────────────────
 
-  private async begin(withSound: boolean): Promise<void> {
-    if (withSound) {
-      if (!this.audioOK) {
-        this.toast('Sound isn’t available in this browser. Everything else works — your portrait will describe the track.');
-      } else if (await this.engine.unlock()) {
+  private async begin(withSound: boolean, button?: HTMLButtonElement): Promise<void> {
+    const token = ++this.token;
+    if (withSound && this.player) {
+      button?.setAttribute('aria-busy', 'true');
+      button?.classList.add('is-busy');
+      const sub = button?.querySelector('.round__sub');
+      if (sub) sub.textContent = 'tuning in…';
+      if (await this.player.unlock()) {
         this.sound = 'on';
-        this.engine.setMuted(false);
-        this.engine.startLoop();
+        this.player.setMuted(false);
+        const at = await this.player.startAt(0);
+        if (token !== this.token) return;
+        if (at !== null) {
+          this.index = 0;
+          // The first question writes itself in on the track's first downbeat.
+          this.atTime(at, token, () => this.go('question', true));
+          return;
+        }
+        this.sound = 'off';
+        this.toast('The track couldn’t load. Carrying on without sound — press “Sound” to try again.');
       } else {
-        this.toast('Your browser kept the sound off. Press “Sound off” at the top to try again.');
+        this.toast('Your browser kept the sound off. Press “Sound” at the top to try again.');
       }
+    } else if (withSound) {
+      this.toast('Sound isn’t available here. Everything else works.');
     }
     this.index = 0;
-    this.go('question');
+    this.go('question', true);
   }
 
   private async toggleSound(): Promise<void> {
-    if (!this.audioOK) {
-      this.toast('Sound isn’t available in this browser.');
-      return;
-    }
+    const p = this.player;
+    if (!p) return this.toast('Sound isn’t available here.');
     if (this.sound === 'on') {
       this.sound = 'off';
-      this.engine.setMuted(true);
+      p.setMuted(true);
+      this.flushDeparture();
       this.renderControls();
       this.announce('Sound off');
       return;
     }
-    if (!(await this.engine.unlock())) {
+    if (!(await p.unlock())) {
       this.toast('Your browser kept the sound off. Try once more, or check the tab isn’t muted.');
       return;
     }
     this.sound = 'on';
-    this.engine.setMuted(false);
-    if (!this.engine.isRunning && !this.paused) {
-      if (this.view === 'reveal') this.startPiece();
-      else if (this.view === 'question') this.engine.startLoop();
-    }
+    p.setMuted(false);
+    if (this.view === 'question' && !this.paused) await p.jump(this.index);
     this.renderControls();
     this.announce('Sound on');
   }
 
   private async togglePause(): Promise<void> {
-    if (!this.engine.ready && !this.paused) return;
+    const p = this.player;
+    if (!p) return;
+    if (this.view === 'reveal') return this.playButton();
     if (this.paused) {
       this.paused = false;
-      const ok = await this.engine.resume();
-      if (!ok) {
+      if (!(await p.resume())) {
         this.paused = true;
         this.toast('Couldn’t resume the sound. Tap again.');
-      } else if (this.view === 'reveal' && this.piece === 'paused') {
-        this.piece = 'playing';
-        this.startTimeline();
-      }
-      this.announce(ok ? 'Playing' : 'Paused');
+      } else if (this.view === 'question') await p.jump(this.index);
+      this.announce(this.paused ? 'Paused' : 'Playing');
     } else {
       this.paused = true;
-      await this.engine.pause();
-      if (this.view === 'reveal' && (this.piece === 'playing' || this.piece === 'queued')) this.piece = 'paused';
+      this.flushDeparture();
+      await p.pause();
       this.announce('Paused');
     }
     this.renderControls();
-    this.renderPlayer();
   }
 
-  private onEngine(e: EngineEvent): void {
+  private onPlayer(e: PlayerEvent): void {
     switch (e.type) {
-      case 'piece-start':
-        this.piece = 'playing';
-        this.renderPlayer();
-        this.startTimeline();
+      case 'part': {
+        const d = this.departure;
+        const info = this.player?.partOf(e.part);
+        if (d && e.part === d.transition) this.atTime(e.time, d.token, () => this.showBuild(e.part));
+        if (d && e.part === d.target) {
+          d.until = e.time;
+          // The old view starts to leave now (this arrives just ahead of the
+          // downbeat), so the next question lands on the downbeat itself.
+          if (!reducedMotion()) this.current?.view.classList.add('is-leaving');
+          this.atTime(e.time, d.token, () => this.land());
+        }
+        // The picture follows the music: fuller as the track builds.
+        this.atTime(e.time, this.token, () => {
+          if (this.view === 'reveal') return;
+          if (info?.kind === 'transition') this.scene?.setEnergy(1);
+          else this.scene?.setEnergy(0.4 + 0.6 * ((info?.question ?? 0) / (QUESTION_COUNT - 1)));
+        });
         break;
-      case 'bar':
-        if (e.pieceBar === 2 || e.pieceBar === 16) this.rippleAt(e.time);
-        break;
-      case 'ended':
-        this.piece = 'ended';
+      }
+      case 'song':
+        this.song = e.state;
         this.renderPlayer();
         this.renderControls();
-        this.announce('Your track has finished. Press play to hear it again.');
+        if (e.state === 'playing') this.startTimeline();
+        if (e.state === 'ended') this.announce('Your track has finished. Press play to hear it again.');
         break;
       case 'interrupted':
         this.paused = true;
-        if (this.piece === 'playing') this.piece = 'paused';
+        this.flushDeparture();
         this.renderControls();
-        this.renderPlayer();
         this.toast('Your device paused the sound. Press play to carry on.');
         break;
     }
   }
 
-  /** Visual pulse source: the real analyser, or a silent stand-in beat. */
+  /** Visual pulse: the real analyser, or a quiet stand-in beat. */
   private pulse(): Pulse {
-    const f = this.engine.frame();
-    if (f.playing) return { kick: Math.min(1, f.low * 1.5), high: f.high * 2 };
-    if (this.view === 'intro' || this.store.value('entrance') === undefined || this.paused) return { kick: 0, high: 0 };
-    const beat = ((performance.now() / 1000) * (BPM / 60)) % 1;
-    return { kick: Math.exp(-beat * 7) * 0.45, high: 0 };
+    const f = this.player?.frame();
+    if (f?.playing) return { kick: Math.min(1, f.low * 1.5), high: f.high * 2 };
+    if (this.view !== 'question' || this.paused) return { kick: 0, high: 0 };
+    const beat = ((performance.now() / 1000) * (this.bpm / 60)) % 1;
+    return { kick: Math.exp(-beat * 7) * 0.35, high: 0 };
   }
 
-  private rippleAt(time: number): void {
-    const delay = Math.max(0, (time - this.engine.currentTime) * 1000);
-    setTimeout(() => this.scene?.ripple(), delay);
+  /** Run `fn` when `time` (context clock) is heard, unless the journey moved on. */
+  private atTime(time: number, token: number, fn: () => void): void {
+    const p = this.player;
+    if (!p) return fn();
+    const check = (): void => {
+      if (token !== this.token) return;
+      if (p.now + p.latency >= time - 0.012 || !p.ready) fn();
+      else requestAnimationFrame(check);
+    };
+    check();
   }
 
   // ── Navigation ──────────────────────────────────────────────────────
 
-  private go(view: View, focusIndex?: number): void {
-    if (focusIndex !== undefined) this.index = focusIndex;
+  private go(view: View, typed = false): void {
     const old = this.els.stage.firstElementChild as HTMLElement | null;
     const swap = (): void => {
       cancelAnimationFrame(this.raf);
       this.view = view;
       document.body.classList.remove('is-scrolled');
       if (view === 'intro') this.renderIntro(true);
-      if (view === 'question') this.renderQuestion();
+      if (view === 'question') this.renderQuestion(typed);
       if (view === 'reveal') this.renderReveal();
       window.scrollTo({ top: 0 });
     };
-    if (old && !reducedMotion()) {
+    const leaving = old?.classList.contains('is-leaving') || old?.classList.contains('is-gone');
+    if (old && !reducedMotion() && !leaving) {
       old.classList.add('is-leaving');
       setTimeout(swap, 260);
     } else swap();
@@ -230,7 +301,7 @@ export class App {
 
   private next(): void {
     const c = this.current;
-    if (!c) return;
+    if (!c || this.departure) return;
     const q = c.q;
     const value = this.store.value(q.id);
     if (q.kind === 'range' && value === undefined) {
@@ -244,53 +315,127 @@ export class App {
       (c.radios?.[0] ?? c.focus)?.focus();
       return;
     }
+    this.typing?.finish();
+    this.player?.sfx.sent();
     this.scene?.ripple();
-    if (this.editing) return this.backToTrack();
-    if (this.index >= QUESTION_COUNT - 1) {
-      this.go('reveal');
-      this.startPiece();
-      return;
+
+    const p = this.player;
+    const last = this.index >= QUESTION_COUNT - 1;
+    const to = this.index + 1;
+    if (this.live && p) {
+      const at = last ? p.finish() : p.advance(to);
+      if (at !== null) {
+        const transition = last ? -1 : p.transitionAfter(this.index);
+        this.depart({
+          target: last ? null : p.partFor(to),
+          transition,
+          until: at,
+          then: last ? () => this.go('reveal') : () => {
+            this.index = to;
+            this.go('question', true);
+          },
+        });
+        if (last) this.atTime(at, this.departure!.token, () => this.land());
+        return;
+      }
     }
-    this.index++;
-    this.go('question');
+    // No audible music: move on at once; the music (if any) catches up.
+    if (!last && p?.looping) void p.jump(to);
+    this.depart({ target: null, transition: -1, until: 0, then: last ? () => this.go('reveal') : () => {
+      this.index = to;
+      this.go('question', true);
+    } });
+    window.setTimeout(() => this.land(), reducedMotion() ? 120 : 420);
+  }
+
+  /** The answer is in: the question steps back while the phrase finishes. */
+  private depart(d: Omit<Departure, 'token' | 'from' | 'raf' | 'fired'>): void {
+    const c = this.current!;
+    const p = this.player;
+    const token = ++this.token;
+    this.departure = { ...d, token, from: p?.now ?? 0, raf: 0, fired: false };
+    c.form.classList.add('is-sent');
+    c.form.setAttribute('inert', '');
+    c.view.querySelectorAll('.opt').forEach((o) => o.classList.toggle('is-chosen', !!o.querySelector('input:checked')));
+
+    const waiting = d.until > 0 && p;
+    if (!waiting) return;
+    const nextN = this.index + 2;
+    const last = this.index >= QUESTION_COUNT - 1;
+    c.waitText.textContent = last
+      ? 'Your track is ready at the end of this phrase.'
+      : d.transition >= 0
+        ? `Question ${nextN} comes after the build-up.`
+        : `Question ${nextN} starts with the next phrase.`;
+    c.wait.hidden = false;
+    this.announce(c.waitText.textContent);
+    const tick = (): void => {
+      const dep = this.departure;
+      if (!dep || dep.token !== token) return;
+      const span = Math.max(0.001, dep.until - dep.from);
+      const f = Math.min(1, Math.max(0, (p.now - dep.from) / span));
+      c.waitLine.style.setProperty('--p', f.toFixed(4));
+      dep.raf = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  /** The transition's downbeat: the question clears for the build-up. */
+  private showBuild(part: number): void {
+    const c = this.current;
+    const d = this.departure;
+    const p = this.player;
+    if (!c || !d || !p) return;
+    const info = p.partOf(part)!;
+    const chapter = this.manifest!.parts.filter((x, i) => x.kind === 'transition' && i <= part).length;
+    const fill = h('i');
+    const card = h('div', { class: 'chapter', 'aria-hidden': 'true' },
+      h('div', { class: 'chapter__inner' },
+        h('span', { class: 'chapter__k' }, 'Part'),
+        h('span', { class: 'chapter__n' }, ROMAN[chapter] ?? String(chapter + 1)),
+        h('span', { class: 'chapter__next' }, `Question ${String(this.index + 2).padStart(2, '0')} is coming`),
+        h('span', { class: 'chapter__line' }, fill)));
+    c.view.classList.add('is-gone');
+    c.view.append(card);
+    this.announce(`Part ${chapter + 1}. Building up to question ${this.index + 2}.`);
+    const start = p.now;
+    const len = info.bars * p.bar;
+    const tick = (): void => {
+      if (this.departure?.token !== d.token) return;
+      const f = Math.min(1, Math.max(0, (p.now - start) / len));
+      card.style.setProperty('--p', f.toFixed(4));
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
+  /** The next part has arrived (or there is no music to wait for). */
+  private land(): void {
+    const d = this.departure;
+    if (!d || d.fired) return;
+    d.fired = true;
+    cancelAnimationFrame(d.raf);
+    this.departure = null;
+    d.then();
+  }
+
+  /** Stop waiting for the music (it was muted, paused or interrupted). */
+  private flushDeparture(): void {
+    const d = this.departure;
+    if (!d || d.fired) return;
+    const p = this.player;
+    const last = this.index >= QUESTION_COUNT - 1;
+    if (p?.looping && !last) void p.jump(this.index + 1);
+    this.token++;
+    d.token = this.token;
+    this.land();
   }
 
   private back(): void {
-    if (this.index === 0) return;
+    if (this.index === 0 || this.departure) return;
     this.index--;
-    this.go('question');
-  }
-
-  private edit(i: number): void {
-    this.editing = true;
-    this.piece = 'idle';
-    // Editing goes back to the loop, so the change can be heard in place.
-    // If the listener had paused, it stays paused, cued to the loop.
-    if (this.paused) this.engine.cue('loop');
-    else if (this.engine.ready) this.engine.backToLoop();
-    this.go('question', i);
-  }
-
-  private backToTrack(): void {
-    this.editing = false;
-    if (this.paused) {
-      this.engine.cue('piece');
-      this.piece = 'paused';
-    } else if (this.engine.ready) {
-      this.piece = 'queued';
-      this.engine.restartPiece();
-    } else this.piece = 'idle';
-    this.go('reveal');
-  }
-
-  private startPiece(): void {
-    if (!this.engine.ready || this.sound !== 'on') {
-      this.piece = 'idle';
-      return;
-    }
-    this.paused = false;
-    this.piece = 'queued';
-    this.engine.playPiece();
+    if (this.player?.looping) void this.player.jump(this.index);
+    this.go('question', false);
   }
 
   private confirmRestart(): void {
@@ -319,23 +464,34 @@ export class App {
 
   private restart(): void {
     this.resetRestartButton();
-    this.engine.reset();
+    this.token++;
+    this.typing?.cancel();
+    this.departure = null;
+    this.player?.reset();
     this.store.reset();
-    this.editing = false;
     this.paused = false;
-    this.piece = 'idle';
+    this.song = 'idle';
     this.index = 0;
     if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);
     this.downloadUrl = null;
     this.scene?.set(DEFAULT_SCENE);
+    this.scene?.setEnergy(0.6);
     this.go('intro');
   }
 
   private onKey(e: KeyboardEvent): void {
     if (this.view !== 'question' || !this.current || e.metaKey || e.ctrlKey || e.altKey) return;
+    // Any key while a question writes itself in shows it whole.
+    if (this.typing && !this.departure) {
+      if (e.key !== 'Tab' && e.key !== 'Shift') {
+        this.typing.finish();
+        if (e.key === 'Enter' || e.key === ' ') e.preventDefault();
+      }
+      return;
+    }
     const t = e.target as HTMLElement;
     const typing = t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && t.type === 'text');
-    if (typing) return;
+    if (typing || this.departure) return;
     const radios = this.current.radios;
     const i = 'abcdef'.indexOf(e.key.toLowerCase());
     if (radios && i >= 0 && i < radios.length) {
@@ -352,7 +508,6 @@ export class App {
 
   // ── Views ───────────────────────────────────────────────────────────
 
-  /** Tell the page and the scene which view is on screen. */
   private stageFor(view: View): void {
     document.body.dataset.view = view;
     this.scene?.setStage(view);
@@ -367,7 +522,6 @@ export class App {
     this.els.controls.hidden = true;
     this.els.progress.classList.remove('is-visible');
 
-    // The round action: the main way in. Its ring answers the pointer.
     const begin = h(
       'button',
       { class: 'round', type: 'button', 'data-cta': true },
@@ -375,10 +529,13 @@ export class App {
       h('span', { class: 'round__main' }, 'Begin'),
       this.audioOK ? h('span', { class: 'round__sub' }, 'with sound') : null,
     );
-    begin.addEventListener('click', () => void this.begin(this.audioOK));
+    begin.addEventListener('click', () => {
+      if (begin.getAttribute('aria-busy') !== 'true') void this.begin(this.audioOK, begin);
+    });
     const silent = this.audioOK ? h('button', { class: 'btn btn--ghost', type: 'button' }, 'Begin without sound') : null;
     silent?.addEventListener('click', () => void this.begin(false));
 
+    const m = this.manifest;
     const credit = (k: string, v: string): HTMLElement => h('div', null, h('dt', null, k), h('dd', null, v));
     const view = h(
       'section',
@@ -395,49 +552,48 @@ export class App {
             h('p', { class: 'intro__note' },
               this.audioOK
                 ? 'Headphones recommended. Start with your volume low — it builds. You can mute or pause at any time.'
-                : 'Sound isn’t available in this browser, but the questions and your track’s portrait still work.'),
+                : 'Sound isn’t available here, but the questions still work.'),
             silent)),
         h('p', { class: 'intro__privacy', 'data-enter': true, style: '--i:5' }, BRAND.privacy)),
       h('dl', { class: 'intro__credits', 'data-enter': true, style: '--i:6' },
-        credit('Key', KEY_LABEL),
-        credit('Tempo', `${BPM} BPM`),
+        credit('Key', m?.key ?? KEY_LABEL),
+        credit('Tempo', `${this.bpm} BPM`),
         credit('Genre', 'Bass house'),
-        credit('Time', 'About five minutes'),
-        credit('Made', 'Live, in your browser')),
+        credit('Track', m?.full ? fmt(m.full.seconds) : '—'),
+        credit('Yours', 'After question 15')),
     );
     this.els.stage.replaceChildren(view);
     this.scene?.setFocus(begin);
     if (focus) (view.querySelector('#intro-title') as HTMLElement).focus({ preventScroll: true });
   }
 
-  private renderQuestion(): void {
+  private renderQuestion(typed: boolean): void {
     const q = QUESTIONS[this.index];
+    this.typing?.cancel();
+    this.typing = null;
     this.stageFor('question');
     this.scene?.setProgress(this.index / (QUESTION_COUNT - 1));
-    this.engine.setTyping(false);
     this.els.controls.hidden = false;
     this.els.progress.classList.add('is-visible');
     this.renderControls();
     this.updateProgress();
+    this.player?.sfx.resetSlide();
 
     const value = this.store.value(q.id);
     const control = renderControl({
       q,
       value,
-      answers: this.store.get(),
       change: (v) => this.answer(q, v),
-      keystroke: (ch) => this.engine.typeKey(ch),
-      typing: (active) => this.engine.setTyping(active),
+      keystroke: (ch) => this.player?.sfx.key(ch),
+      hover: (i) => !this.departure && this.player?.sfx.hover(i),
+      slide: (v) => this.player?.sfx.slide(v),
       submit: () => this.next(),
     });
 
-    const isLast = this.index === QUESTION_COUNT - 1;
     const cont = h('button', { class: 'btn btn--primary', type: 'submit' });
     const backBtn = h('button', { class: 'btn btn--text btn--plain', type: 'button' },
       h('span', { class: 'btn__arrow btn__arrow--back', 'aria-hidden': 'true' }, '←'), ' Back');
     backBtn.addEventListener('click', () => this.back());
-    const backToTrack = h('button', { class: 'btn btn--text btn--plain', type: 'button' }, 'Cancel');
-    backToTrack.addEventListener('click', () => this.backToTrack());
 
     const hintText =
       q.hint ??
@@ -447,12 +603,26 @@ export class App {
     const hint = h('p', { class: 'q__hint', id: 'q-hint', 'data-enter': true, style: '--i:2' },
       h('span', { class: 'tag' }, q.required ? 'Required' : 'Optional'),
       hintText);
-
-    const layer = q.layer.replace('Your words · ', 'Your words: ');
-    const nowText = h('span', { class: 'q__now-text' });
-    const now = h('p', { class: 'q__now', 'aria-live': 'polite', 'data-enter': true, style: '--i:8' },
-      h('span', { class: 'q__now-k' }, `${q.layer.startsWith('Your words') ? 'Your words' : q.layer}:`), nowText);
     const keys = keysHint(q, control.radios?.length ?? 0);
+
+    const waitText = h('span', { class: 'q__wait-text' });
+    const waitLine = h('span', { class: 'q__wait-line', 'aria-hidden': 'true' }, h('i'));
+    const wait = h('div', { class: 'q__wait', role: 'status' }, waitText, waitLine);
+    wait.hidden = true;
+
+    const animate = typed && !reducedMotion();
+    const words = h('span', { class: 'q__type', 'aria-hidden': 'true' }, emphasis(q.prompt));
+    const prompt = h('h2', { class: 'q__prompt', id: 'q-title', tabindex: '-1', ...(animate ? {} : { 'data-enter': true, style: '--i:1' }) },
+      h('span', { class: 'sr-only' }, plain(q.prompt)),
+      words);
+
+    const nav = h('div', { class: 'q__nav', 'data-enter': true, style: '--i:8' },
+      this.index > 0 ? backBtn : keys ? h('span', { class: 'q__keys' }, keys) : h('span'),
+      h('div', { class: 'q__nav-end' },
+        this.index > 0 && keys ? h('span', { class: 'q__keys' }, keysHint(q, control.radios?.length ?? 0)) : null,
+        cont),
+      wait);
+    const body = h('div', { class: 'q__body' }, hint, h('div', { class: 'q__control' }, control.el));
 
     const form = h(
       'form',
@@ -461,17 +631,10 @@ export class App {
         h('p', { class: 'q__count' },
           h('span', { class: 'q__num', 'aria-hidden': 'true' }, String(this.index + 1).padStart(2, '0')),
           h('span', { class: 'q__of', 'aria-hidden': 'true' }, `of ${QUESTION_COUNT}`),
-          h('span', { class: 'sr-only' }, `Question ${this.index + 1} of ${QUESTION_COUNT}`)),
-        h('p', { class: 'q__layer' }, h('span', { class: 'q__layer-k' }, 'Writes '), h('b', null, layer))),
-      h('h2', { class: 'q__prompt', id: 'q-title', tabindex: '-1', 'data-enter': true, style: '--i:1' }, emphasis(q.prompt)),
-      hint,
-      h('div', { class: 'q__control' }, control.el),
-      now,
-      h('div', { class: 'q__nav' },
-        this.editing ? backToTrack : this.index > 0 ? backBtn : keys ? h('span', { class: 'q__keys' }, keys) : h('span'),
-        h('div', { class: 'q__nav-end' },
-          this.index > 0 && !this.editing && keys ? h('span', { class: 'q__keys' }, keysHint(q, control.radios?.length ?? 0)) : null,
-          cont)),
+          h('span', { class: 'sr-only' }, `Question ${this.index + 1} of ${QUESTION_COUNT}`))),
+      prompt,
+      body,
+      nav,
     );
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -479,40 +642,57 @@ export class App {
     });
 
     const view = h('section', { class: `view q q--${q.kind}`, 'aria-labelledby': 'q-title' }, form);
-    this.current = { ...control, q, now, nowText, cont, hint };
+    this.current = { ...control, q, view, form, cont, hint, wait, waitText, waitLine };
     this.updateQuestionState(value);
-    cont.dataset.last = String(isLast);
     this.els.stage.replaceChildren(view);
     this.scene?.setFocus(cont);
     this.announce(`Question ${this.index + 1} of ${QUESTION_COUNT}`);
-    const target = control.focus ?? (view.querySelector('#q-title') as HTMLElement);
-    target.focus({ preventScroll: true });
+
+    const ready = (): void => {
+      view.classList.remove('is-typing');
+      body.removeAttribute('inert');
+      nav.removeAttribute('inert');
+      const target = control.focus ?? prompt;
+      target.focus({ preventScroll: true });
+    };
+    if (!animate) return ready();
+
+    // The question writes itself in; the answers follow once it's said.
+    view.classList.add('is-typing');
+    body.setAttribute('inert', '');
+    nav.setAttribute('inert', '');
+    prompt.focus({ preventScroll: true });
+    const typing = typewriter(words, this.index * 7919 + 13);
+    this.typing = typing;
+    const skip = (): void => typing.finish();
+    view.addEventListener('pointerdown', skip, { once: true });
+    void typing.done.then(() => {
+      view.removeEventListener('pointerdown', skip);
+      if (this.typing !== typing) return;
+      this.typing = null;
+      ready();
+    });
   }
 
   private answer(q: Question, v: AnswerValue | undefined): void {
     const before = this.store.value(q.id);
     this.store.set(q.id, v);
-    if (q.kind !== 'text' && q.kind !== 'range' && before !== v) this.scene?.ripple();
+    if (q.kind !== 'text' && q.kind !== 'range' && before !== v) {
+      this.scene?.ripple();
+      const i = q.options.findIndex((o) => o.id === v);
+      if (i >= 0) this.player?.sfx.select(i);
+    }
     if (this.current?.q.id === q.id) this.updateQuestionState(v);
   }
 
-  /** The "now in the track" line and the continue button's wording. */
+  /** The continue button's wording. */
   private updateQuestionState(value: AnswerValue | undefined): void {
     const c = this.current;
     if (!c) return;
     const q = c.q;
     const answered = value !== undefined;
-    let line: string;
-    if (q.kind === 'range' && !answered) line = 'Move it, and the track follows.';
-    else if (q.kind === 'text' && !answered) line = q.effectEmpty.replace('Left unsaid — ', 'Leave it blank, and ');
-    else if (!answered) line = 'Choose one, and it joins the track.';
-    else line = describe(q, value).effect;
-    if (q.kind === 'text' && !answered) line = 'Every letter you type finds a note in F minor.';
-    c.nowText.textContent = line;
-    c.now.classList.toggle('is-idle', !answered);
-
     const isLast = this.index === QUESTION_COUNT - 1;
-    const label = this.editing ? 'Back to my track' : !q.required && !answered ? 'Skip' : isLast ? 'Hear it back' : 'Continue';
+    const label = !q.required && !answered ? 'Skip' : isLast ? 'Finish my track' : 'Continue';
     c.cont.replaceChildren(label, ' ', h('span', { class: 'btn__arrow', 'aria-hidden': 'true' }, '→'));
     c.cont.setAttribute('aria-disabled', String(q.required && !answered && q.kind !== 'range'));
   }
@@ -522,7 +702,6 @@ export class App {
     const on = this.sound === 'on';
     s.setAttribute('aria-pressed', String(on));
     s.classList.add('control--icon-narrow');
-    // Accessible name stays "Sound"; aria-pressed carries on/off.
     s.replaceChildren(
       h('span', { class: 'control__dot', 'aria-hidden': 'true' }),
       h('span', { class: 'control__icon', 'aria-hidden': 'true' }, trusted(on ? ICON.soundOn : ICON.soundOff)),
@@ -532,10 +711,11 @@ export class App {
     s.hidden = !this.audioOK;
 
     const p = this.ui.pause;
-    const active = this.engine.ready || this.paused;
-    p.hidden = !active || this.sound === 'off' || (this.view === 'reveal' && this.piece === 'ended');
-    p.setAttribute('aria-label', this.paused ? 'Play music' : 'Pause music');
-    p.replaceChildren(trusted(this.paused ? ICON.play : ICON.pause), h('span', { class: 'control__label--wide' }, this.paused ? 'Play' : 'Pause'));
+    const songLive = this.view === 'reveal' && (this.song === 'playing' || this.song === 'paused');
+    const showPaused = this.view === 'reveal' ? this.song !== 'playing' : this.paused;
+    p.hidden = !this.player || this.sound === 'off' || (this.view === 'reveal' ? !songLive : !this.player.ready && !this.paused);
+    p.setAttribute('aria-label', showPaused ? 'Play music' : 'Pause music');
+    p.replaceChildren(trusted(showPaused ? ICON.play : ICON.pause), h('span', { class: 'control__label--wide' }, showPaused ? 'Play' : 'Pause'));
     p.classList.add('control--icon-narrow');
   }
 
@@ -552,39 +732,41 @@ export class App {
 
   private renderReveal(): void {
     this.current = null;
+    this.typing = null;
     this.stageFor('reveal');
-    // The camera steps back to show the whole piece.
     this.scene?.setProgress(0);
-    this.engine.setTyping(false);
+    this.scene?.setEnergy(0.6);
     this.els.controls.hidden = false;
     this.els.progress.classList.remove('is-visible');
     const answers = this.store.get();
     const name = trackName(answers);
+    const m = this.manifest;
+    const total = m?.full?.seconds ?? 0;
 
     const play = h('button', { class: 'round player__play', type: 'button', 'data-cta': true });
     play.addEventListener('click', () => void this.playButton());
-    const replay = h('button', { class: 'btn btn--ghost', type: 'button' }, trusted(ICON.replay), 'Replay');
+    const replay = h('button', { class: 'btn btn--ghost', type: 'button' }, trusted(ICON.replay), 'From the top');
     replay.addEventListener('click', () => void this.replay());
 
-    const secs = PIECE_MAP.map((s) => h('div', { class: 'timeline__sec', style: `flex:${s.to - s.from}` }, s.label));
+    const parts = m?.parts ?? [];
+    const secs = parts.map((p, i) =>
+      h('div', { class: `timeline__sec${p.kind === 'transition' ? ' is-build' : ''}`, style: `flex:${p.bars};--c:${PART_COLORS[i] ?? '#888'}` },
+        p.kind === 'question' ? String((p.question ?? 0) + 1) : ''));
     const head = h('div', { class: 'timeline__head', 'aria-hidden': 'true' });
     const bar = h('div', { class: 'timeline__bar', 'aria-hidden': 'true' }, secs, head);
-    const clock = h('span', null, `0:00 / ${fmt(PIECE_SECONDS)}`);
+    const clock = h('span', null, `0:00 / ${fmt(total)}`);
     const nowLabel = h('span', { class: 'timeline__now' });
     const time = h('p', { class: 'timeline__time' }, clock, nowLabel);
 
     const actions = h('div', { class: 'player__actions' }, replay);
-    if (this.offlineOK) actions.append(this.downloadButton(name.title));
+    if (m?.full) actions.append(this.downloadButton(name.title));
 
-    const rows = portrait(answers).map((r) => {
-      const edit = h('button', { class: 'label__edit', type: 'button', 'aria-label': `Change answer ${r.index + 1}: ${plain(r.q.prompt)}` }, 'Change');
-      edit.addEventListener('click', () => this.edit(r.index));
+    const rows = QUESTIONS.map((q, i) => {
+      const a = answerText(q, answers[q.id]);
       return h('li', { class: 'label__row' },
-        h('span', { class: 'label__n', 'aria-hidden': 'true' }, String(r.index + 1).padStart(2, '0')),
-        h('span', { class: 'label__layer' }, r.layer),
-        h('span', { class: `label__answer${r.empty ? ' is-empty' : ''}` }, r.answer),
-        h('span', { class: 'label__effect' }, r.effect),
-        edit);
+        h('span', { class: 'label__n', 'aria-hidden': 'true' }, String(i + 1).padStart(2, '0')),
+        h('span', { class: 'label__layer' }, plain(q.prompt)),
+        h('span', { class: `label__answer${a.empty ? ' is-empty' : ''}` }, a.text));
     });
 
     const restart = h('button', { class: 'btn btn--ghost', type: 'button' }, 'Begin again');
@@ -596,146 +778,163 @@ export class App {
       h('div', { class: 'reveal__hero' },
         h('p', { class: 'eyebrow', 'data-enter': true, style: '--i:0' }, `Your track · ${name.catalog}`),
         h('h1', { class: 'reveal__title display', id: 'track-title', tabindex: '-1', 'data-enter': true, style: '--i:1' }, name.title),
-        h('p', { class: 'reveal__mix', 'data-enter': true, style: '--i:2' }, name.mix),
+        h('p', { class: 'reveal__mix', 'data-enter': true, style: '--i:2' }, 'Unlocked by fifteen answers'),
         h('p', { class: 'reveal__meta', 'data-enter': true, style: '--i:3' },
-          h('span', null, KEY_LABEL), h('span', null, `${BPM} BPM`), h('span', null, fmt(PIECE_SECONDS)), h('span', null, 'Composed from your answers')),
+          h('span', null, m?.key ?? KEY_LABEL), h('span', null, `${this.bpm} BPM`), h('span', null, fmt(total)), h('span', null, 'Bass house')),
         h('div', { class: 'player', 'data-enter': true, style: '--i:4' },
           play,
           h('div', { class: 'timeline' }, bar, time),
           actions)),
       h('div', { class: 'reveal__body' },
-        h('p', { class: 'reveal__line' }, 'Every sound in it came from something you chose.'),
+        h('p', { class: 'reveal__line' }, 'Fifteen answers, fifteen parts. Here it is, whole — and it’s yours to keep.'),
         h('section', { class: 'label', 'aria-labelledby': 'label-title' },
           h('div', { class: 'label__head' },
-            h('h2', { class: 'label__title', id: 'label-title' }, 'Composition'),
-            h('p', { class: 'label__care' }, `${name.title} (${name.mix}) · ${name.catalog}`)),
+            h('h2', { class: 'label__title', id: 'label-title' }, 'Your answers'),
+            h('p', { class: 'label__care' }, `${name.title} · ${name.catalog}`)),
           h('ol', { class: 'label__rows' }, rows),
           h('div', { class: 'label__foot' },
-            h('span', null, `Made in ${KEY_LABEL} at ${BPM} BPM. Care: play loud, wear often.`),
+            h('span', null, `${m?.key ?? KEY_LABEL} at ${this.bpm} BPM. Care: play loud, wear often.`),
             h('span', null, BRAND.name))),
         h('footer', { class: 'reveal__foot' },
           h('p', { class: 'reveal__privacy' },
-            `${BRAND.line} Composed entirely in this browser tab. Your answers were never sent anywhere, and they’re gone when you close the page.`),
+            `${BRAND.line} Your answers were never sent anywhere, and they’re gone when you close the page.`),
           restart)),
     );
 
     this.revealUI = { play, head, bar, secs, time: clock, now: nowLabel };
-    this.section = -1;
+    this.song = 'idle';
     this.els.stage.replaceChildren(view);
     this.scene?.setFocus(play);
     this.renderControls();
     this.renderPlayer();
-    this.startTimeline();
     (view.querySelector('#track-title') as HTMLElement).focus({ preventScroll: true });
-    this.announce(`Your track: ${name.title}, ${name.mix}.`);
+    // With the sound on, the last loop ends and the whole track begins.
+    const p = this.player;
+    if (p && this.sound === 'on' && !this.paused && p.ready) {
+      this.announce(`Your track is ready: ${name.title}. It’s playing from the top.`);
+      this.song = 'loading';
+      this.renderPlayer();
+      void p.playSong(true).then((ok) => {
+        if (ok || this.view !== 'reveal') return;
+        this.song = 'idle';
+        this.renderPlayer();
+      });
+    } else this.announce(`Your track is ready: ${name.title}. Press play to hear it from the top.`);
   }
 
   private async playButton(): Promise<void> {
-    const playing = (this.piece === 'playing' || this.piece === 'queued') && !this.paused;
-    if (playing) return this.togglePause();
-    // Pressing play is a clear request for sound.
-    if (!(await this.wantSound())) return;
-    if (this.paused && this.piece === 'paused') {
-      this.paused = false;
-      if (await this.engine.resume()) {
-        this.piece = 'playing';
-        this.startTimeline();
-      } else this.paused = true;
-    } else {
-      this.paused = false;
-      this.piece = 'queued';
-      this.engine.restartPiece();
+    const p = this.player;
+    if (!p) return this.toast('Sound isn’t available here. You can still download the track.');
+    if (this.song === 'playing') {
+      p.pauseSong();
+      return;
     }
-    this.renderControls();
+    if (!(await this.wantSound())) return;
+    const fromStart = this.song === 'ended' || p.songPosition === 0 || p.songPosition >= p.songDuration - 0.2;
+    this.song = 'loading';
     this.renderPlayer();
+    const ok = await p.playSong(fromStart);
+    if (!ok) {
+      this.song = 'idle';
+      this.renderPlayer();
+      this.toast('The track couldn’t play. Try again, or download it.');
+    }
   }
 
   private async replay(): Promise<void> {
-    if (!(await this.wantSound())) return;
-    this.paused = false;
-    this.piece = 'queued';
-    this.engine.restartPiece();
-    this.renderControls();
+    const p = this.player;
+    if (!p || !(await this.wantSound())) return;
+    this.song = 'loading';
     this.renderPlayer();
+    await p.playSong(true);
   }
 
-  /** Unlock audio and switch sound on (from a play/replay gesture). */
   private async wantSound(): Promise<boolean> {
-    if (!this.audioOK || !(await this.engine.unlock())) {
-      this.toast('Sound isn’t available right now. The composition label below still describes your track.');
+    const p = this.player;
+    if (!p || !(await p.unlock())) {
+      this.toast('Sound isn’t available right now. You can still download the track.');
       return false;
     }
     if (this.sound === 'off') {
       this.sound = 'on';
-      this.engine.setMuted(false);
+      p.setMuted(false);
     }
+    this.paused = false;
     return true;
   }
 
   private renderPlayer(): void {
     const ui = this.revealUI;
     if (!ui) return;
-    const playing = this.piece === 'playing' || this.piece === 'queued';
+    const playing = this.song === 'playing' || this.song === 'loading';
     ui.play.replaceChildren(trusted(playing ? ICON.pause : ICON.play));
-    ui.play.setAttribute('aria-label', playing ? 'Pause your track' : this.piece === 'ended' ? 'Play your track again' : 'Play your track');
+    ui.play.setAttribute('aria-label', playing ? 'Pause your track' : this.song === 'ended' ? 'Play your track again' : 'Play your track');
+    ui.play.classList.toggle('is-busy', this.song === 'loading');
     if (!playing) this.scene?.setEnergy(0.6);
   }
 
   private startTimeline(): void {
     cancelAnimationFrame(this.raf);
+    const parts = this.manifest?.parts ?? [];
+    let shown = -2;
     const tick = (): void => {
       const ui = this.revealUI;
-      if (!ui || this.view !== 'reveal') return;
-      const pos = this.piece === 'ended' ? PIECE_SECONDS : this.engine.piecePosition() ?? 0;
-      const w = ui.bar.clientWidth;
-      ui.head.style.setProperty('--x', `${(pos / PIECE_SECONDS) * w}px`);
-      ui.time.textContent = `${fmt(pos)} / ${fmt(PIECE_SECONDS)}`;
-      const bar = (pos / PIECE_SECONDS) * 28;
-      const live = this.piece !== 'ended' && pos > 0;
-      let label = '';
-      let section = -1;
-      PIECE_MAP.forEach((s, i) => {
-        const now = live && bar >= s.from && bar < s.to;
-        ui.secs[i].classList.toggle('is-now', now);
-        if (now) {
-          label = s.label;
-          section = i;
-        }
+      const p = this.player;
+      if (!ui || !p || this.view !== 'reveal') return;
+      const total = p.songDuration || 1;
+      const pos = this.song === 'ended' ? total : p.songPosition;
+      ui.head.style.setProperty('--x', `${(pos / total) * ui.bar.clientWidth}px`);
+      ui.time.textContent = `${fmt(pos)} / ${fmt(total)}`;
+      let now = -1;
+      parts.forEach((s, i) => {
+        if (pos >= s.start && pos < s.start + s.bars * p.bar && this.song === 'playing') now = i;
       });
-      ui.now.textContent = label;
-      // The scene follows the arrangement: calmer in the break, fuller in the drops.
-      if (section !== this.section) {
-        this.section = section;
-        if (section >= 0) this.scene?.setEnergy(SECTION_ENERGY[PIECE_MAP[section].label] ?? 0.7);
+      if (now !== shown) {
+        shown = now;
+        ui.secs.forEach((el, i) => el.classList.toggle('is-now', i === now));
+        const s = parts[now];
+        ui.now.textContent = s ? (s.kind === 'transition' ? 'Build-up' : `Part ${(s.question ?? 0) + 1}`) : '';
+        if (s) this.scene?.setEnergy(s.kind === 'transition' ? 1 : 0.4 + 0.6 * ((s.question ?? 0) / (QUESTION_COUNT - 1)));
       }
-      if (this.piece === 'playing' || this.piece === 'queued') this.raf = requestAnimationFrame(tick);
+      if (this.song === 'playing' || this.song === 'loading') this.raf = requestAnimationFrame(tick);
     };
     tick();
   }
 
+  /** The finished track, only on this page, only after the fifteenth answer. */
   private downloadButton(title: string): HTMLButtonElement {
-    const btn = h('button', { class: 'btn btn--ghost', type: 'button' }, 'Download .wav');
+    const btn = h('button', { class: 'btn btn--ghost', type: 'button' }, 'Download .mp3');
     btn.addEventListener('click', async () => {
-      if (btn.getAttribute('aria-busy') === 'true') return;
+      const m = this.manifest;
+      if (!m?.full || btn.getAttribute('aria-busy') === 'true') return;
       btn.setAttribute('aria-busy', 'true');
-      btn.textContent = 'Rendering… 0%';
       try {
-        const buffer = await renderPiece(deriveArrangement(this.store.get()), (f) => {
-          btn.textContent = `Rendering… ${Math.round(f * 100)}%`;
-        });
-        const blob = encodeWav(buffer);
-        if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);
-        this.downloadUrl = URL.createObjectURL(blob);
-        const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-        const a = h('a', { href: this.downloadUrl, download: `stickysound-${slug}.wav` });
+        if (!this.downloadUrl) {
+          btn.textContent = 'Preparing… 0%';
+          const r = await fetch(this.base + m.full.file);
+          if (!r.ok || !r.body) throw new Error(`${r.status}`);
+          const total = Number(r.headers.get('content-length')) || m.full.bytes;
+          const reader = r.body.getReader();
+          const chunks: BlobPart[] = [];
+          let got = 0;
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            got += value.length;
+            btn.textContent = `Preparing… ${Math.min(99, Math.round((got / total) * 100))}%`;
+          }
+          this.downloadUrl = URL.createObjectURL(new Blob(chunks, { type: 'audio/mpeg' }));
+        }
+        const a = h('a', { href: this.downloadUrl, download: fileName(`${BRAND.name} - ${title}`) });
         document.body.append(a);
         a.click();
         a.remove();
         btn.textContent = 'Saved — download again';
-        this.announce('Your track has been downloaded as a WAV file.');
+        this.announce('Your track has been downloaded as an MP3 file.');
       } catch (err) {
         console.error(err);
-        btn.textContent = 'Couldn’t render — try again';
+        btn.textContent = 'Couldn’t download — try again';
       } finally {
         btn.removeAttribute('aria-busy');
       }
@@ -756,6 +955,20 @@ export class App {
     document.body.append(t);
     window.setTimeout(() => t.remove(), 6000);
   }
+}
+
+/** A file name every browser keeps: plain ASCII (some drop names with accents or curly quotes). */
+function fileName(name: string): string {
+  const ascii = name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[‘’]/g, "'")
+    .replace(/[–—]/g, '-')
+    .replace(/[^A-Za-z0-9 ,.'()-]+/g, '')
+    .replace(/[\s.]+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${ascii || 'Your track'}.mp3`;
 }
 
 function keysHint(q: Question, count: number): HTMLElement | string {

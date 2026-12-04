@@ -2,7 +2,7 @@
   "name": "stickysound",
   "private": true,
   "version": "0.1.0",
-  "description": "StickySound — answer fifteen questions, hear a bass-house track composed from your answers, live in the browser.",
+  "description": "StickySound — fifteen questions over one original bass-house track; answer them all and the track is yours.",
   "type": "module",
   "scripts": {
     "dev": "vite",

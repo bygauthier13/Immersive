@@ -437,7 +437,7 @@
 
 .label__row {
   display: grid;
-  grid-template-columns: 2.5rem minmax(8rem, 12rem) minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  grid-template-columns: 2.5rem minmax(0, 1.25fr) minmax(0, 1fr);
   gap: 0.35rem 1.5rem;
   align-items: baseline;
   padding: 1rem 0;
@@ -467,34 +467,6 @@
 .label__answer.is-empty {
   font-style: italic;
   color: #5a5650;
-}
-
-.label__effect {
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  color: #34312d;
-}
-
-.label__edit {
-  min-height: 2.75rem;
-  padding: 0 0.6rem;
-  font-size: 0.9375rem;
-  font-weight: 650;
-  color: var(--ink);
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.25em;
-  text-decoration-color: rgba(12, 11, 10, 0.4);
-  border-radius: 6px;
-}
-
-.label__edit:hover {
-  background: rgba(12, 11, 10, 0.07);
-  text-decoration-color: var(--ink);
-}
-
-.label__edit:focus-visible {
-  outline-color: var(--ink);
 }
 
 .label__foot {
@@ -527,19 +499,10 @@
 
 @media (max-width: 1100px) {
   .label__row {
-    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    grid-template-columns: 2rem minmax(0, 1fr);
   }
-  .label__layer {
+  .label__answer {
     grid-column: 2;
-    grid-row: 1;
-  }
-  .label__edit {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  .label__answer,
-  .label__effect {
-    grid-column: 2 / 4;
   }
 }
 
@@ -667,4 +630,17 @@
     margin-top: 1.25rem;
     --round-size: 7rem;
   }
+}
+
+/* Each part in its colour from the session; build-ups are the brown ones. */
+.timeline__sec {
+  border-top-color: color-mix(in srgb, var(--c, var(--bone)) 42%, transparent);
+}
+
+.timeline__sec.is-now {
+  border-top-color: var(--c, var(--bone));
+}
+
+.timeline__sec.is-build {
+  border-top-style: dashed;
 }

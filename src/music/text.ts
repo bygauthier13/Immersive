@@ -1,6 +1,6 @@
 /**
- * Words → notes. Deterministic: the same text always produces the same
- * pitches and rhythms, and every pitch comes from LADDER (theory.ts).
+ * Keystrokes → notes. Deterministic: the same character always plays the
+ * same pitch, and every pitch comes from LADDER (theory.ts).
  */
 import { LADDER } from './theory';
 
@@ -57,74 +57,4 @@ export function typingNote(ch: string): TypingNote | null {
   const upper = ch !== ch.toLowerCase();
   const midi = LADDER[idx] + (upper && LADDER[idx] < 77 ? 12 : 0);
   return { midi, timbre: VOWELS.has(b) ? 'bell' : 'pluck', velocity: upper ? 0.95 : 0.75 };
-}
-
-export function words(text: string): string[] {
-  return (text.match(/[\p{L}\p{N}'’]+/gu) ?? []).slice(0, 40);
-}
-
-export interface LineNote {
-  /** Position on a 32-step (two-bar) grid. */
-  step: number;
-  /** Length in sixteenth steps. */
-  len: number;
-  midi: number;
-  vel: number;
-}
-
-/**
- * Counter-melody (question 7): one note per word, on the word's first letter.
- * The *rhythm* is the shape of the sentence — each word occupies as many
- * steps as it has letters, plus one for the space after it.
- */
-export function counterLine(text: string): LineNote[] {
-  const ws = words(text);
-  if (!ws.length) return [];
-  const total = ws.reduce((n, w) => n + w.length + 1, 0);
-  const scale = Math.min(1, 30 / total);
-  const out: LineNote[] = [];
-  let cursor = 0;
-  for (const w of ws) {
-    // Quantise to eighth notes so the line sits in the groove.
-    const step = Math.round((cursor * scale) / 2) * 2;
-    cursor += w.length + 1;
-    const idx = ladderIndex(w[0]);
-    if (idx === null || step > 30) continue;
-    if (out.length && out[out.length - 1].step === step) continue;
-    out.push({ step, len: 2, midi: LADDER[idx] - 12, vel: 0.9 });
-    if (out.length >= 12) break;
-  }
-  for (let i = 0; i < out.length; i++) {
-    const next = i + 1 < out.length ? out[i + 1].step : 32;
-    out[i].len = Math.max(1, Math.min(6, next - out[i].step));
-  }
-  return out;
-}
-
-/**
- * Hidden line (question 14): one high, quiet note per word, spaced on a
- * dotted-quarter lattice so it drifts against the four-on-the-floor.
- * Pitch comes from the whole word, not just its first letter.
- */
-export function hiddenLine(text: string): LineNote[] {
-  const ws = words(text).slice(0, 8);
-  return ws.map((w, i) => {
-    let sum = 0;
-    for (const ch of w) sum += ladderIndex(ch) ?? 0;
-    return { step: (i * 6 + 2) % 32, len: 6, midi: LADDER[sum % LADDER.length] + 12, vel: 0.8 };
-  });
-}
-
-/**
- * Hat accents (question 12): walk the sixteen-step bar by each word's length
- * and accent wherever a word lands.
- */
-export function accentMask(text: string): boolean[] {
-  const mask = new Array<boolean>(16).fill(false);
-  let p = 0;
-  for (const w of words(text).slice(0, 12)) {
-    p = (p + w.length) % 16;
-    mask[p] = true;
-  }
-  return mask;
 }
