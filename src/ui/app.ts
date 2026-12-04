@@ -22,6 +22,7 @@ import { emphasis, h, ICON, plain, trusted } from './dom';
 import { answerText, trackName } from './portrait';
 import { renderControl, type Rendered } from './question';
 import { typewriter, type Typing } from './typewriter';
+import { saveFile } from './save';
 
 type View = 'intro' | 'question' | 'reveal';
 type SongState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended';
@@ -75,7 +76,9 @@ export class App {
   private revealUI: { play: HTMLButtonElement; head: HTMLElement; bar: HTMLElement; secs: HTMLElement[]; time: HTMLElement; now: HTMLElement } | null = null;
   private raf = 0;
   private confirmTimer = 0;
-  private downloadUrl: string | null = null;
+  /** The full track, fetched once at the reveal (playback and download share it). */
+  private trackLoad: Promise<{ blob: Blob; url: string } | null> | null = null;
+  private trackProgress = 0;
   private base = new URL(`tracks/${BRAND.track}/`, document.baseURI).href;
 
   private els = {
@@ -472,8 +475,6 @@ export class App {
     this.paused = false;
     this.song = 'idle';
     this.index = 0;
-    if (this.downloadUrl) URL.revokeObjectURL(this.downloadUrl);
-    this.downloadUrl = null;
     this.scene?.set(DEFAULT_SCENE);
     this.scene?.setEnergy(0.6);
     this.go('intro');
@@ -808,18 +809,66 @@ export class App {
     this.renderControls();
     this.renderPlayer();
     (view.querySelector('#track-title') as HTMLElement).focus({ preventScroll: true });
-    // With the sound on, the last loop ends and the whole track begins.
+    // The whole track loads now; with the sound on, it starts as soon as it's here.
+    void this.loadTrack();
     const p = this.player;
     if (p && this.sound === 'on' && !this.paused && p.ready) {
-      this.announce(`Your track is ready: ${name.title}. It’s playing from the top.`);
+      this.announce(`Your track is ready: ${name.title}. It starts in a moment.`);
       this.song = 'loading';
       this.renderPlayer();
-      void p.playSong(true).then((ok) => {
-        if (ok || this.view !== 'reveal') return;
+      void this.loadTrack().then(async (t) => {
+        const ok = !!t && this.view === 'reveal' && this.song === 'loading' && (await p.playSong(true, t.url));
+        if (ok || this.view !== 'reveal' || this.song === 'playing') return;
+        // Some browsers only start media from a click: the Play button is there.
         this.song = 'idle';
         this.renderPlayer();
       });
     } else this.announce(`Your track is ready: ${name.title}. Press play to hear it from the top.`);
+  }
+
+  /** Fetch the finished track once, with progress, into a local copy. */
+  private loadTrack(): Promise<{ blob: Blob; url: string } | null> {
+    if (this.trackLoad) return this.trackLoad;
+    const m = this.manifest;
+    if (!m?.full) return Promise.resolve(null);
+    const full = m.full;
+    const job = (async () => {
+      try {
+        const r = await fetch(this.base + full.file);
+        if (!r.ok || !r.body) throw new Error(`${r.status}`);
+        const total = Number(r.headers.get('content-length')) || full.bytes;
+        const reader = r.body.getReader();
+        const chunks: BlobPart[] = [];
+        let got = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value);
+          got += value.length;
+          this.trackProgress = Math.min(0.99, got / total);
+          this.showTrackProgress();
+        }
+        const blob = new Blob(chunks, { type: 'audio/mpeg' });
+        this.trackProgress = 1;
+        this.showTrackProgress();
+        return { blob, url: URL.createObjectURL(blob) };
+      } catch (err) {
+        console.warn('Couldn’t load the full track', err);
+        this.trackLoad = null; // let the next press try again
+        this.trackProgress = 0;
+        this.showTrackProgress();
+        return null;
+      }
+    })();
+    this.trackLoad = job;
+    return job;
+  }
+
+  private showTrackProgress(): void {
+    const ui = this.revealUI;
+    if (!ui) return;
+    const f = this.trackProgress;
+    ui.now.textContent = f > 0 && f < 1 ? `Loading ${Math.round(f * 100)}%` : '';
   }
 
   private async playButton(): Promise<void> {
@@ -833,7 +882,8 @@ export class App {
     const fromStart = this.song === 'ended' || p.songPosition === 0 || p.songPosition >= p.songDuration - 0.2;
     this.song = 'loading';
     this.renderPlayer();
-    const ok = await p.playSong(fromStart);
+    const t = await this.loadTrack();
+    const ok = !!t && (await p.playSong(fromStart, t.url));
     if (!ok) {
       this.song = 'idle';
       this.renderPlayer();
@@ -846,7 +896,11 @@ export class App {
     if (!p || !(await this.wantSound())) return;
     this.song = 'loading';
     this.renderPlayer();
-    await p.playSong(true);
+    const t = await this.loadTrack();
+    if (!t || !(await p.playSong(true, t.url))) {
+      this.song = 'idle';
+      this.renderPlayer();
+    }
   }
 
   private async wantSound(): Promise<boolean> {
@@ -905,37 +959,25 @@ export class App {
   private downloadButton(title: string): HTMLButtonElement {
     const btn = h('button', { class: 'btn btn--ghost', type: 'button' }, 'Download .mp3');
     btn.addEventListener('click', async () => {
-      const m = this.manifest;
-      if (!m?.full || btn.getAttribute('aria-busy') === 'true') return;
+      if (btn.getAttribute('aria-busy') === 'true') return;
       btn.setAttribute('aria-busy', 'true');
+      const show = (): void => void (btn.textContent = `Preparing… ${Math.round(this.trackProgress * 100)}%`);
+      const timer = window.setInterval(show, 120);
+      show();
       try {
-        if (!this.downloadUrl) {
-          btn.textContent = 'Preparing… 0%';
-          const r = await fetch(this.base + m.full.file);
-          if (!r.ok || !r.body) throw new Error(`${r.status}`);
-          const total = Number(r.headers.get('content-length')) || m.full.bytes;
-          const reader = r.body.getReader();
-          const chunks: BlobPart[] = [];
-          let got = 0;
-          for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            chunks.push(value);
-            got += value.length;
-            btn.textContent = `Preparing… ${Math.min(99, Math.round((got / total) * 100))}%`;
-          }
-          this.downloadUrl = URL.createObjectURL(new Blob(chunks, { type: 'audio/mpeg' }));
-        }
-        const a = h('a', { href: this.downloadUrl, download: fileName(`${BRAND.name} - ${title}`) });
-        document.body.append(a);
-        a.click();
-        a.remove();
-        btn.textContent = 'Saved — download again';
-        this.announce('Your track has been downloaded as an MP3 file.');
+        const t = await this.loadTrack();
+        window.clearInterval(timer);
+        if (!t) throw new Error('track unavailable');
+        btn.textContent = 'Saving…';
+        const outcome = await saveFile(t.blob, fileName(`${BRAND.name} - ${title}`));
+        if (outcome === 'failed') throw new Error('save failed');
+        btn.textContent = outcome === 'saved' ? 'Saved — download again' : 'Download .mp3';
+        if (outcome === 'saved') this.announce('Your track has been downloaded as an MP3 file.');
       } catch (err) {
         console.error(err);
         btn.textContent = 'Couldn’t download — try again';
       } finally {
+        window.clearInterval(timer);
         btn.removeAttribute('aria-busy');
       }
     });

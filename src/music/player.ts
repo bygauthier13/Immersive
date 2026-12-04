@@ -365,9 +365,13 @@ export class Player {
     return this.manifest.full ? this.base + this.manifest.full.file : null;
   }
 
-  /** Play the whole track from the start (or resume it). */
-  async playSong(fromStart: boolean): Promise<boolean> {
-    if (!this.ctx || !this.master || !this.fullUrl) return false;
+  /**
+   * Play the whole track from the start (or resume it). `src` is where to
+   * play it from: the app passes a local copy (a blob: URL) once it has
+   * fetched the file, so playback and the download share one fetch.
+   */
+  async playSong(fromStart: boolean, src = this.fullUrl): Promise<boolean> {
+    if (!this.ctx || !this.master || !src) return false;
     if (this.mode === 'loop') this.killAll(this.ctx.currentTime, 0.4);
     this.mode = 'song';
     this.pending = null;
@@ -375,7 +379,6 @@ export class Player {
     if (!this.audio) {
       const a = new Audio();
       a.preload = 'auto';
-      a.src = this.fullUrl;
       a.addEventListener('ended', () => this.onEvent({ type: 'song', state: 'ended' }));
       a.addEventListener('pause', () => !a.ended && this.onEvent({ type: 'song', state: 'paused' }));
       a.addEventListener('playing', () => this.onEvent({ type: 'song', state: 'playing' }));
@@ -386,6 +389,10 @@ export class Player {
       } catch {
         /* falls back to the element's own output */
       }
+    }
+    if (this.audio.src !== src) {
+      this.audio.src = src;
+      fromStart = true;
     }
     if (fromStart) this.audio.currentTime = 0;
     try {

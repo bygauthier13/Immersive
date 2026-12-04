@@ -87,7 +87,7 @@ Track 01: **F minor, 130 BPM, 3:56**, bounced from Logic Pro.
 
 **No audible music** (never started, muted or paused): nothing waits. The interface moves on at once and the music, if any, follows at the next bar.
 
-**Reveal.** The producer's own master (`full.mp3`) plays through an `<audio>` element routed into the same output.
+**Reveal.** The producer's own master (`full.mp3`) is fetched once when the reveal opens, with progress shown. That local copy plays through an `<audio>` element routed into the same output, and the download uses the same copy. Where the page runs in a frame that refuses direct downloads (Claude's artifact viewer), `src/ui/save.ts` hands the file to the host's save prompt instead.
 
 The output chain is: sections + interface notes → master gain (mute) → a safety limiter (−1.5 dB ceiling, only there to catch overlaps) → speakers.
 
