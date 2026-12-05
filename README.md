@@ -208,7 +208,7 @@ Text never sits directly on the scene. Questions and the reveal's answers sit on
 
 All checks ran with automated Playwright runs in headless Chromium (software GPU), against the production build with the real track:
 
-- **Live journey, all fifteen questions, 1440×900.** Each answer was sent mid-loop. Every next question appeared within ±17 ms of its section's first beat, including both build-ups. All 17 parts were scheduled exactly on the bar grid (8, 8, 8, 8, 4, 8, 8, 8, 4, 8 … bars apart).
+- **Live journey, all fifteen questions, 1440×900.** Each answer was sent mid-loop. Rerun after the music-reactive visuals were added: every next question appeared between 3 ms before and 59 ms after its section was scheduled to start (13 of 14 within 37 ms), including both build-ups. The sound itself is heard ~30 ms after the scheduled time (the reported output latency), and the headless browser draws ~36 frames a second, so a view can only be seen to arrive to within about one frame. The run before those visuals measured ±17 ms. All 17 parts were scheduled exactly on the bar grid (8, 8, 8, 8, 4, 8, 8, 8, 4, 8 … bars apart).
 - **Start, typing and reveal.**
   - No audio context and no track request before Begin.
   - Answers stay inert while a question types.
