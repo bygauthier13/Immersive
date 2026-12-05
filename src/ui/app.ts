@@ -23,6 +23,7 @@ import { answerText, trackName } from './portrait';
 import { renderControl, type Rendered } from './question';
 import { typewriter, type Typing } from './typewriter';
 import { saveFile } from './save';
+import { Visualizer } from './visualizer';
 
 type View = 'intro' | 'question' | 'reveal';
 type SongState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended';
@@ -45,6 +46,7 @@ interface Current extends Rendered {
   wait: HTMLElement;
   waitText: HTMLElement;
   waitLine: HTMLElement;
+  viz: Visualizer;
 }
 
 interface Departure {
@@ -73,8 +75,10 @@ export class App {
   private typing: Typing | null = null;
   private departure: Departure | null = null;
   private token = 0;
-  private revealUI: { play: HTMLButtonElement; head: HTMLElement; bar: HTMLElement; secs: HTMLElement[]; time: HTMLElement; now: HTMLElement } | null = null;
+  private revealUI: { play: HTMLButtonElement; head: HTMLElement; bar: HTMLElement; secs: HTMLElement[]; time: HTMLElement; now: HTMLElement; viz: Visualizer } | null = null;
   private raf = 0;
+  private meterRaf = 0;
+  private eq: HTMLElement[] = [];
   private confirmTimer = 0;
   /** The full track, fetched once at the reveal (playback and download share it). */
   private trackLoad: Promise<{ blob: Blob; url: string } | null> | null = null;
@@ -237,16 +241,22 @@ export class App {
           if (!reducedMotion()) this.current?.view.classList.add('is-leaving');
           this.atTime(e.time, d.token, () => this.land());
         }
-        // The picture follows the music: fuller as the track builds.
+        // The picture follows the music: fuller as the track builds, and each
+        // new part lands with a wave through the cloth.
         this.atTime(e.time, this.token, () => {
           if (this.view === 'reveal') return;
           if (info?.kind === 'transition') this.scene?.setEnergy(1);
-          else this.scene?.setEnergy(0.4 + 0.6 * ((info?.question ?? 0) / (QUESTION_COUNT - 1)));
+          else {
+            this.scene?.setEnergy(0.4 + 0.6 * ((info?.question ?? 0) / (QUESTION_COUNT - 1)));
+            this.scene?.setBuild(0);
+          }
+          this.scene?.ripple();
         });
         break;
       }
       case 'song':
         this.song = e.state;
+        if (e.state !== 'playing') this.scene?.setBuild(0);
         this.renderPlayer();
         this.renderControls();
         if (e.state === 'playing') this.startTimeline();
@@ -261,13 +271,41 @@ export class App {
     }
   }
 
-  /** Visual pulse: the real analyser, or a quiet stand-in beat. */
+  /** What the picture follows: the music as heard, or a quiet stand-in beat without sound. */
   private pulse(): Pulse {
     const f = this.player?.frame();
-    if (f?.playing) return { kick: Math.min(1, f.low * 1.5), high: f.high * 2 };
-    if (this.view !== 'question' || this.paused) return { kick: 0, high: 0 };
+    if (f && (f.playing || f.kick > 0.01)) return { kick: f.kick, hit: f.hit, bass: f.bass, high: f.high, level: f.level };
+    if (this.view !== 'question' || this.paused) return { kick: 0, hit: false, bass: 0, high: 0, level: 0.3 };
     const beat = ((performance.now() / 1000) * (this.bpm / 60)) % 1;
-    return { kick: Math.exp(-beat * 7) * 0.35, high: 0 };
+    return { kick: Math.exp(-beat * 7) * 0.25, hit: false, bass: 0.15, high: 0, level: 0.3 };
+  }
+
+  /** The little meters: the sound button's equaliser and the current step's glow. */
+  private startMeter(): void {
+    if (this.meterRaf) return;
+    const loop = (): void => {
+      if (this.view === 'intro') {
+        this.meterRaf = 0;
+        return;
+      }
+      const f = this.player?.frame();
+      const still = reducedMotion();
+      const b = f?.playing && !still ? f.bands : null;
+      this.eq.forEach((el, i) => {
+        let v = 0.35;
+        if (b) {
+          const n = b.length / 4;
+          let sum = 0;
+          for (let j = i * n; j < (i + 1) * n; j++) sum += b[j];
+          v = 0.12 + 0.88 * Math.min(1, (sum / n) * 1.25);
+        }
+        el.style.setProperty('--v', v.toFixed(3));
+      });
+      const cur = this.els.progress.querySelector<HTMLElement>('.is-current');
+      cur?.style.setProperty('--kick', (still ? 0 : (f?.kick ?? 0)).toFixed(3));
+      this.meterRaf = requestAnimationFrame(loop);
+    };
+    this.meterRaf = requestAnimationFrame(loop);
   }
 
   /** Run `fn` when `time` (context clock) is heard, unless the journey moved on. */
@@ -371,6 +409,8 @@ export class App {
         ? `Question ${nextN} comes after the build-up.`
         : `Question ${nextN} starts with the next phrase.`;
     c.wait.hidden = false;
+    c.viz.start();
+    this.scene?.setStage('listen');
     this.announce(c.waitText.textContent);
     const tick = (): void => {
       const dep = this.departure;
@@ -378,6 +418,7 @@ export class App {
       const span = Math.max(0.001, dep.until - dep.from);
       const f = Math.min(1, Math.max(0, (p.now - dep.from) / span));
       c.waitLine.style.setProperty('--p', f.toFixed(4));
+      c.viz.progress = f;
       dep.raf = requestAnimationFrame(tick);
     };
     tick();
@@ -391,13 +432,14 @@ export class App {
     if (!c || !d || !p) return;
     const info = p.partOf(part)!;
     const chapter = this.manifest!.parts.filter((x, i) => x.kind === 'transition' && i <= part).length;
-    const fill = h('i');
+    const viz = new Visualizer(() => this.player?.frame() ?? null, { height: 56, pitch: 7, lit: 'rgba(240, 86, 46, 0.95)' });
     const card = h('div', { class: 'chapter', 'aria-hidden': 'true' },
       h('div', { class: 'chapter__inner' },
         h('span', { class: 'chapter__k' }, 'Part'),
         h('span', { class: 'chapter__n' }, ROMAN[chapter] ?? String(chapter + 1)),
         h('span', { class: 'chapter__next' }, `Question ${String(this.index + 2).padStart(2, '0')} is coming`),
-        h('span', { class: 'chapter__line' }, fill)));
+        h('span', { class: 'chapter__meter' }, viz.el, h('span', { class: 'chapter__line' }, h('i')))));
+    viz.start();
     c.view.classList.add('is-gone');
     c.view.append(card);
     this.announce(`Part ${chapter + 1}. Building up to question ${this.index + 2}.`);
@@ -407,6 +449,9 @@ export class App {
       if (this.departure?.token !== d.token) return;
       const f = Math.min(1, Math.max(0, (p.now - start) / len));
       card.style.setProperty('--p', f.toFixed(4));
+      viz.progress = f;
+      // The camera leans in with the build-up.
+      this.scene?.setBuild(f);
       requestAnimationFrame(tick);
     };
     tick();
@@ -419,6 +464,7 @@ export class App {
     d.fired = true;
     cancelAnimationFrame(d.raf);
     this.departure = null;
+    this.scene?.setBuild(0);
     d.then();
   }
 
@@ -477,6 +523,7 @@ export class App {
     this.index = 0;
     this.scene?.set(DEFAULT_SCENE);
     this.scene?.setEnergy(0.6);
+    this.scene?.setBuild(0);
     this.go('intro');
   }
 
@@ -578,6 +625,7 @@ export class App {
     this.els.progress.classList.add('is-visible');
     this.renderControls();
     this.updateProgress();
+    this.startMeter();
     this.player?.sfx.resetSlide();
 
     const value = this.store.value(q.id);
@@ -608,7 +656,9 @@ export class App {
 
     const waitText = h('span', { class: 'q__wait-text' });
     const waitLine = h('span', { class: 'q__wait-line', 'aria-hidden': 'true' }, h('i'));
-    const wait = h('div', { class: 'q__wait', role: 'status' }, waitText, waitLine);
+    // While the phrase plays out, the music shows itself on the line.
+    const viz = new Visualizer(() => this.player?.frame() ?? null, { height: 40 });
+    const wait = h('div', { class: 'q__wait', role: 'status' }, waitText, h('span', { class: 'q__meter' }, viz.el, waitLine));
     wait.hidden = true;
 
     const animate = typed && !reducedMotion();
@@ -643,7 +693,7 @@ export class App {
     });
 
     const view = h('section', { class: `view q q--${q.kind}`, 'aria-labelledby': 'q-title' }, form);
-    this.current = { ...control, q, view, form, cont, hint, wait, waitText, waitLine };
+    this.current = { ...control, q, view, form, cont, hint, wait, waitText, waitLine, viz };
     this.updateQuestionState(value);
     this.els.stage.replaceChildren(view);
     this.scene?.setFocus(cont);
@@ -703,8 +753,10 @@ export class App {
     const on = this.sound === 'on';
     s.setAttribute('aria-pressed', String(on));
     s.classList.add('control--icon-narrow');
+    this.eq = [h('i'), h('i'), h('i'), h('i')];
     s.replaceChildren(
       h('span', { class: 'control__dot', 'aria-hidden': 'true' }),
+      h('span', { class: 'control__eq', 'aria-hidden': 'true' }, this.eq),
       h('span', { class: 'control__icon', 'aria-hidden': 'true' }, trusted(on ? ICON.soundOn : ICON.soundOff)),
       h('span', { class: 'control__sr-narrow' }, 'Sound'),
       h('span', { class: 'control__state', 'aria-hidden': 'true' }, on ? 'on' : 'off'),
@@ -755,12 +807,17 @@ export class App {
         p.kind === 'question' ? String((p.question ?? 0) + 1) : ''));
     const head = h('div', { class: 'timeline__head', 'aria-hidden': 'true' });
     const bar = h('div', { class: 'timeline__bar', 'aria-hidden': 'true' }, secs, head);
+    const viz = new Visualizer(() => this.player?.frame() ?? null, { height: 44, pitch: 6 });
     const clock = h('span', null, `0:00 / ${fmt(total)}`);
     const nowLabel = h('span', { class: 'timeline__now' });
     const time = h('p', { class: 'timeline__time' }, clock, nowLabel);
 
     const actions = h('div', { class: 'player__actions' }, replay);
     if (m?.full) actions.append(this.downloadButton(name.title));
+    const handle = (text: string): Array<string | HTMLElement> =>
+      text.split('{handle}').flatMap((part, i) => (i ? [h('strong', null, BRAND.handle), part] : [part]));
+    const terms = h('p', { class: 'player__terms' },
+      'Yours to play every day. On social media, tag ', h('strong', null, BRAND.handle), '.');
 
     const rows = QUESTIONS.map((q, i) => {
       const a = answerText(q, answers[q.id]);
@@ -784,10 +841,17 @@ export class App {
           h('span', null, m?.key ?? KEY_LABEL), h('span', null, `${this.bpm} BPM`), h('span', null, fmt(total)), h('span', null, 'Bass house')),
         h('div', { class: 'player', 'data-enter': true, style: '--i:4' },
           play,
-          h('div', { class: 'timeline' }, bar, time),
-          actions)),
+          h('div', { class: 'timeline' }, viz.el, bar, time),
+          actions,
+          m?.full ? terms : null)),
       h('div', { class: 'reveal__body' },
         h('p', { class: 'reveal__line' }, 'Fifteen answers, fifteen parts. Here it is, whole — and it’s yours to keep.'),
+        h('section', { class: 'terms', 'aria-labelledby': 'terms-title' },
+          h('h2', { class: 'terms__title', id: 'terms-title' }, 'How you can use it'),
+          h('ul', { class: 'terms__list' },
+            h('li', { class: 'terms__item is-yes' }, h('span', { class: 'terms__k' }, 'Listen'), h('span', null, handle(BRAND.usage.listen))),
+            h('li', { class: 'terms__item is-yes' }, h('span', { class: 'terms__k' }, 'Post'), h('span', null, handle(BRAND.usage.post))),
+            h('li', { class: 'terms__item is-no' }, h('span', { class: 'terms__k' }, 'Not included'), h('span', null, handle(BRAND.usage.other))))),
         h('section', { class: 'label', 'aria-labelledby': 'label-title' },
           h('div', { class: 'label__head' },
             h('h2', { class: 'label__title', id: 'label-title' }, 'Your answers'),
@@ -802,9 +866,11 @@ export class App {
           restart)),
     );
 
-    this.revealUI = { play, head, bar, secs, time: clock, now: nowLabel };
+    this.revealUI = { play, head, bar, secs, time: clock, now: nowLabel, viz };
     this.song = 'idle';
     this.els.stage.replaceChildren(view);
+    viz.start();
+    this.startMeter();
     this.scene?.setFocus(play);
     this.renderControls();
     this.renderPlayer();
@@ -939,14 +1005,18 @@ export class App {
       const pos = this.song === 'ended' ? total : p.songPosition;
       ui.head.style.setProperty('--x', `${(pos / total) * ui.bar.clientWidth}px`);
       ui.time.textContent = `${fmt(pos)} / ${fmt(total)}`;
+      ui.viz.progress = pos / total;
       let now = -1;
       parts.forEach((s, i) => {
         if (pos >= s.start && pos < s.start + s.bars * p.bar && this.song === 'playing') now = i;
       });
+      const s = parts[now];
+      // The camera leans into the build-ups here too.
+      this.scene?.setBuild(s?.kind === 'transition' ? (pos - s.start) / (s.bars * p.bar) : 0);
       if (now !== shown) {
+        if (now >= 0 && shown >= -1) this.scene?.ripple();
         shown = now;
         ui.secs.forEach((el, i) => el.classList.toggle('is-now', i === now));
-        const s = parts[now];
         ui.now.textContent = s ? (s.kind === 'transition' ? 'Build-up' : `Part ${(s.question ?? 0) + 1}`) : '';
         if (s) this.scene?.setEnergy(s.kind === 'transition' ? 1 : 0.4 + 0.6 * ((s.question ?? 0) / (QUESTION_COUNT - 1)));
       }

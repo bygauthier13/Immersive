@@ -886,6 +886,18 @@ input[type='range']:focus-visible {
 
 /* ── Narrow screens: the sheet slides over a band of scene ─────────── */
 @media (max-width: 899px) {
+  .q__sheet {
+    transition: background-color 0.9s var(--ease);
+  }
+  .q__sheet::before {
+    transition: opacity 0.9s var(--ease);
+  }
+  .q__sheet.is-sent {
+    background-color: transparent;
+  }
+  .q__sheet.is-sent::before {
+    opacity: 0;
+  }
   :root {
     /* How much scene shows above the sheet. */
     --band: clamp(3.5rem, 11svh, 7rem);
@@ -1135,7 +1147,7 @@ input[type='range']:focus-visible {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 0.7rem;
+  gap: 0.55rem;
   padding: 0 var(--pad-x) env(safe-area-inset-bottom);
   font-size: 1rem;
   font-weight: 550;
@@ -1145,6 +1157,22 @@ input[type='range']:focus-visible {
 
 .q__wait[hidden] {
   display: none;
+}
+
+/* Room for the music on the line while waiting. */
+.q__sheet.is-sent .q__nav {
+  min-height: 8.25rem;
+  transition: min-height 0.5s var(--ease);
+}
+
+.q__meter {
+  display: block;
+}
+
+.viz {
+  display: block;
+  width: 100%;
+  height: var(--viz-h, 40px);
 }
 
 .q__wait-line {
@@ -1222,12 +1250,17 @@ input[type='range']:focus-visible {
   color: var(--bone-2);
 }
 
+.chapter__meter {
+  display: block;
+  width: 100%;
+  margin-top: 1.1rem;
+}
+
 .chapter__line {
   position: relative;
   display: block;
   width: 100%;
   height: 2px;
-  margin-top: 1.1rem;
   background: var(--line);
   overflow: hidden;
 }
@@ -1273,5 +1306,8 @@ input[type='range']:focus-visible {
   }
   .q__wait {
     animation: none;
+  }
+  .viz {
+    display: none;
   }
 }

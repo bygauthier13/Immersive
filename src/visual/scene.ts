@@ -3,8 +3,11 @@
  * behind the interface. It is the composition made visible:
  *  - every answer changes the cloth (material, colour), the light (hour,
  *    place) or the way it moves (pace, edge);
- *  - the kick breathes through the cloth from the light outward;
- *  - each answer sends one slow ripple;
+ *  - the music moves it: each kick swells the light and sends a ring out
+ *    through the cloth, the bass deepens the folds and quickens the sway,
+ *    the highs catch in the sheen, and the light grows with the track;
+ *  - each answer and each new section sends one slow ripple;
+ *  - build-ups push the camera in, and the drop lets it go;
  *  - the pointer leans the light a little; nearing the main action calms
  *    and slows everything, as if the room were holding its breath;
  *  - progress through the questions moves the camera closer.
@@ -20,19 +23,25 @@
 import { DEFAULT_SCENE, type RGB, type SceneParams } from './params';
 
 export interface Pulse {
-  /** 0–1, kick/sub energy right now. */
+  /** 0–1, kick envelope right now. */
   kick: number;
-  /** 0–1, high-frequency energy right now. */
+  /** A kick landed this frame. */
+  hit: boolean;
+  /** 0–1, bass, highs and overall loudness. */
+  bass: number;
   high: number;
+  level: number;
 }
 
-export type Stage = 'intro' | 'question' | 'reveal';
+export type Stage = 'intro' | 'question' | 'listen' | 'reveal';
 
 /** Where the light may travel in each stage (fractions of the viewport). */
 const REGIONS: Record<Stage, { wide: number[]; tall: number[]; zoom: number }> = {
   //               x0    x1    y0    y1
   intro: { wide: [0.56, 0.95, 0.16, 0.62], tall: [0.35, 0.95, 0.05, 0.3], zoom: 1 },
   question: { wide: [0.7, 0.96, 0.14, 0.8], tall: [0.2, 0.9, 0.0, 0.08], zoom: 1.06 },
+  // Waiting for the next part: on phones the light comes down into the open.
+  listen: { wide: [0.62, 0.92, 0.2, 0.7], tall: [0.3, 0.75, 0.28, 0.48], zoom: 1.02 },
   reveal: { wide: [0.55, 0.95, 0.12, 0.5], tall: [0.3, 0.9, 0.02, 0.22], zoom: 0.92 },
 };
 
@@ -42,6 +51,7 @@ const FRAG = `
 precision highp float;
 uniform vec2 uRes;
 uniform float uTime, uZoom, uKick, uRipple, uScroll, uCalm, uLean;
+uniform float uBeat, uBeatAmp, uBass, uHigh, uLevel;
 uniform vec2 uLight, uRipplePos;
 uniform float uLz, uSheen, uGloss, uFold, uSharp, uSheer, uExposure;
 uniform vec3 uTint, uLightCol;
@@ -60,16 +70,23 @@ float cloth(vec2 p) {
   a = mix(a, th(a, 2.2) / th(1.0, 2.2), uSharp);
   float b = sin(q.x * 2.07 + q.y * 0.4 - t * 0.8);
   float c = sin(q.x * 0.43 - q.y * 0.27 + t * 0.35);
-  return a * 0.62 + b * 0.16 + c * 0.55;
+  return (a * 0.62 + b * 0.16 + c * 0.55) * (1.0 + 0.5 * uBass);
 }
 
 float field(vec2 p, vec2 L) {
   float v = cloth(p);
   float d = distance(p, L);
-  v += uKick * 0.55 * exp(-d * d * 2.5);
+  v += uKick * 0.85 * exp(-d * d * 2.2);
+  // Each kick: a ring running out from the light.
+  // Rings leave the light's centre smoothly (no point where they start).
+  float fromCentre = smoothstep(0.0, 0.18, d);
+  if (uBeat < 1.1) {
+    float rb = d - uBeat * 1.05;
+    v += uBeatAmp * 0.3 * sin(rb * 16.0) * exp(-rb * rb * 40.0) * (1.0 - uBeat / 1.1) * fromCentre;
+  }
   if (uRipple < 2.8) {
     float r = d - uRipple * 0.5;
-    v += 0.35 * sin(r * 14.0) * exp(-r * r * 30.0) * (1.0 - uRipple / 2.8);
+    v += 0.35 * sin(r * 14.0) * exp(-r * r * 30.0) * (1.0 - uRipple / 2.8) * fromCentre;
   }
   return v;
 }
@@ -99,18 +116,18 @@ void main() {
   vec3 Lp = vec3(L, uLz * 0.45);
   vec3 Ld = normalize(Lp - P);
   float dist = length(L - p);
-  float atten = 1.0 / (1.0 + dist * dist * 4.5 / uLz);
+  float atten = (1.0 + 0.6 * uKick) / (1.0 + dist * dist * 4.5 / (uLz * (1.0 + 0.35 * uKick)));
   float diff = max(dot(N, Ld), 0.0);
   vec3 H = normalize(Ld + vec3(0.0, 0.0, 1.0));
-  float spec = pow(max(dot(N, H), 0.0), uGloss) * uSheen;
+  float spec = pow(max(dot(N, H), 0.0), uGloss) * uSheen * (1.0 + 1.6 * uHigh);
   float occ = 0.25 + 0.75 * smoothstep(-1.4, 1.0, h0);
   // Satin: a soft sheen that runs along each fold, facing the light.
-  float satin = pow(max(dot(normalize(N.xz), normalize(Ld.xz)), 0.0), 6.0) * 0.35 * uSheen;
+  float satin = pow(max(dot(normalize(N.xz), normalize(Ld.xz)), 0.0), 6.0) * 0.35 * uSheen * (1.0 + 0.9 * uHigh);
 
   vec3 col = uTint * uLightCol * (0.015 + pow(diff, 2.6) * atten * 1.6) * occ;
   col += uLightCol * (spec + satin) * atten * occ;
   col += uTint * uLightCol * uSheer * pow(1.0 - N.z, 1.2) * atten * 1.4;
-  col *= uExposure * (1.0 - 0.18 * uCalm);
+  col *= uExposure * (0.88 + 0.4 * uLevel) * (1.0 - 0.18 * uCalm);
   vec2 vg = (uv - 0.5) * vec2(1.1, 1.0);
   col *= 0.3 + 0.7 * smoothstep(1.05, 0.1, length(vg));
   col = 1.0 - exp(-col * 1.15);
@@ -142,6 +159,12 @@ export class Scene {
   private raf = 0;
   private running = false;
   private kick = 0;
+  private beatAge = 10;
+  private beatAmp = 0;
+  private bass = 0;
+  private high = 0;
+  private level = 0;
+  private build = 0;
   private rippleAge = 10;
   private pointer = { x: 0.5, y: 0.5, sx: 0.5, sy: 0.5, px: -1e4, py: -1e4 };
   private calm = 0;
@@ -224,6 +247,11 @@ export class Scene {
     if (!this.reduced) this.rippleAge = 0;
   }
 
+  /** 0–1 through a build-up: the camera leans in; back to 0 on the drop. */
+  setBuild(b: number): void {
+    this.build = clamp(b);
+  }
+
   start(): void {
     this.wake();
   }
@@ -257,7 +285,7 @@ export class Scene {
     const loc = gl.getAttribLocation(prog, 'a');
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const name of ['uRes', 'uTime', 'uZoom', 'uKick', 'uRipple', 'uScroll', 'uCalm', 'uLean', 'uLight', 'uLz', 'uSheen', 'uGloss', 'uFold', 'uSharp', 'uSheer', 'uExposure', 'uTint', 'uLightCol']) {
+    for (const name of ['uRes', 'uTime', 'uZoom', 'uKick', 'uBeat', 'uBeatAmp', 'uBass', 'uHigh', 'uLevel', 'uRipple', 'uScroll', 'uCalm', 'uLean', 'uLight', 'uLz', 'uSheen', 'uGloss', 'uFold', 'uSharp', 'uSheer', 'uExposure', 'uTint', 'uLightCol']) {
       this.u[name] = gl.getUniformLocation(prog, name);
     }
     this.gl = gl;
@@ -370,20 +398,32 @@ export class Scene {
     const kl = 1 - Math.exp(-dt * 0.9);
     this.light.x = lerp(this.light.x, tx, kl);
     this.light.y = lerp(this.light.y, ty, kl);
-    const zoomTarget = REGIONS[this.stage].zoom * (1 + this.progress * 0.12);
-    this.zoom = lerp(this.zoom, zoomTarget, 1 - Math.exp(-dt * 0.8));
+    const zoomTarget = REGIONS[this.stage].zoom * (1 + this.progress * 0.12) * (1 + (live ? this.build * this.build * 0.14 : 0));
+    // Leaning in follows the build-up closely; everything else eases.
+    this.zoom = lerp(this.zoom, zoomTarget, 1 - Math.exp(-dt * (this.build > 0 ? 3 : 0.8)));
     this.energy = lerp(this.energy, this.energyTarget, 1 - Math.exp(-dt * 1.2));
 
     if (live) {
-      this.time += dt * c.speed * (1 - 0.72 * this.calm) * (0.55 + 0.45 * this.energy);
-      this.rippleAge += dt;
       const pulse = this.pulse();
-      const target = pulse.kick * (1 - 0.6 * this.calm);
-      // Fast attack, slow release: a breath, not a twitch.
-      this.kick = target > this.kick ? lerp(this.kick, target, 0.5) : lerp(this.kick, target, 0.08);
+      // Nearing the main action holds the music's effect back a little too.
+      const hold = 1 - 0.55 * this.calm;
+      this.bass = lerp(this.bass, pulse.bass * hold, 1 - Math.exp(-dt * 7));
+      this.high = lerp(this.high, pulse.high * hold, 1 - Math.exp(-dt * 9));
+      this.level = lerp(this.level, pulse.level, 1 - Math.exp(-dt * 1.5));
+      this.time += dt * c.speed * (1 - 0.72 * this.calm) * (0.55 + 0.45 * this.energy) * (0.75 + 0.7 * this.bass);
+      this.rippleAge += dt;
+      this.beatAge += dt;
+      const target = pulse.kick * hold;
+      // Fast attack, quick release: it lands with the kick and lets go.
+      this.kick = lerp(this.kick, target, 1 - Math.exp(-dt * (target > this.kick ? 60 : 12)));
+      if (pulse.hit) {
+        this.beatAge = 0;
+        this.beatAmp = Math.max(0.35, pulse.kick) * hold;
+      }
     } else {
-      this.kick = 0;
-      this.rippleAge = 10;
+      this.kick = this.bass = this.high = 0;
+      this.level = 0.3;
+      this.rippleAge = this.beatAge = 10;
     }
 
     const diff =
@@ -405,6 +445,11 @@ export class Scene {
     gl.uniform1f(u.uTime, this.time);
     gl.uniform1f(u.uZoom, this.zoom);
     gl.uniform1f(u.uKick, this.kick);
+    gl.uniform1f(u.uBeat, this.beatAge);
+    gl.uniform1f(u.uBeatAmp, this.beatAmp);
+    gl.uniform1f(u.uBass, this.bass);
+    gl.uniform1f(u.uHigh, this.high);
+    gl.uniform1f(u.uLevel, this.level);
     gl.uniform1f(u.uRipple, this.rippleAge);
     gl.uniform1f(u.uScroll, this.reduced ? 0 : Math.min(2, window.scrollY / Math.max(1, window.innerHeight)));
     gl.uniform1f(u.uCalm, this.calm);

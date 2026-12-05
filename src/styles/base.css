@@ -379,6 +379,32 @@ body.is-booting .masthead {
   border-color: var(--signal);
 }
 
+/* With the sound on, the dot becomes a small equaliser playing the music. */
+.control__eq {
+  display: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 0.8rem;
+}
+
+.control__eq i {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 1px;
+  background: var(--signal);
+  transform: scaleY(var(--v, 0.35));
+  transform-origin: bottom;
+}
+
+.control[aria-pressed='true'] .control__dot {
+  display: none;
+}
+
+.control[aria-pressed='true'] .control__eq {
+  display: inline-flex;
+}
+
 .control svg {
   width: 0.85rem;
   height: 0.85rem;
@@ -458,6 +484,10 @@ body.is-booting .masthead {
 .progress span.is-current {
   height: 7px;
   background: var(--signal);
+  /* The current step breathes with the kick. */
+  transform: scaleY(calc(1 + var(--kick, 0) * 0.6));
+  transform-origin: bottom;
+  box-shadow: 0 0 calc(var(--kick, 0) * 14px) rgba(240, 86, 46, calc(var(--kick, 0) * 0.75));
 }
 
 /* ── Buttons: sentence case, solid weight, generous targets ────────── */
@@ -752,7 +782,8 @@ body.is-booting [data-enter] {
   }
   .control__label--wide,
   .control__state,
-  .control__dot {
+  .control__dot,
+  .control[aria-pressed='true'] .control__dot {
     display: none;
   }
   .control__label--short {
@@ -762,7 +793,7 @@ body.is-booting [data-enter] {
     display: inline-flex;
   }
   .control[aria-pressed='true'] .control__icon {
-    color: var(--signal);
+    display: none;
   }
   .control--icon-narrow {
     justify-content: center;

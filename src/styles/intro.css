@@ -257,7 +257,8 @@
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
     'play timeline'
-    'play actions';
+    'play actions'
+    '. terms';
   align-items: center;
   gap: 1rem clamp(1.5rem, 3vw, 2.5rem);
 }
@@ -277,6 +278,10 @@
   position: relative;
   min-width: 0;
   align-self: end;
+}
+
+.timeline .viz {
+  margin-bottom: 3px;
 }
 
 .timeline__bar {
@@ -355,6 +360,78 @@
   min-height: 2.875rem;
   padding: 0 1.2rem;
   font-size: 1rem;
+}
+
+.player__terms {
+  grid-area: terms;
+  margin: -0.25rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--bone-2);
+}
+
+.player__terms strong {
+  color: var(--bone);
+  font-weight: 700;
+}
+
+/* How you can use it: three plain statements. */
+.terms {
+  max-width: 72rem;
+  margin: 0 0 clamp(2rem, 5vh, 3rem);
+}
+
+.terms__title {
+  margin: 0 0 1rem;
+  font-family: var(--display);
+  font-weight: 640;
+  font-variation-settings: 'opsz' 32;
+  font-size: clamp(1.5rem, 1.2rem + 1vw, 2.125rem);
+  line-height: 1.1;
+}
+
+.terms__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem 2rem;
+}
+
+.terms__item {
+  display: grid;
+  gap: 0.35rem;
+  padding-top: 0.9rem;
+  border-top: 2px solid var(--bone);
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  color: var(--bone);
+}
+
+.terms__item.is-no {
+  border-top-color: var(--line-strong);
+  color: var(--bone-2);
+}
+
+.terms__k {
+  font-weight: 750;
+  color: var(--bone);
+}
+
+.terms__item.is-yes .terms__k::before {
+  content: '✓';
+  margin-right: 0.45em;
+  color: var(--signal);
+}
+
+.terms__item.is-no .terms__k::before {
+  content: '×';
+  margin-right: 0.45em;
+}
+
+.terms__item strong {
+  font-weight: 750;
 }
 
 .player__actions svg {
@@ -507,6 +584,9 @@
 }
 
 @media (max-width: 899px) {
+  .terms__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .reveal__hero {
     position: relative;
     min-height: 0;
@@ -543,7 +623,8 @@
   .player {
     grid-template-areas:
       'play timeline'
-      'actions actions';
+      'actions actions'
+      'terms terms';
     gap: 1.25rem 1.25rem;
   }
   .player__play {
@@ -555,6 +636,9 @@
   }
   .timeline__bar {
     height: 1rem;
+  }
+  .timeline .viz {
+    height: 30px;
   }
   .timeline__sec {
     font-size: 0;

@@ -14,6 +14,9 @@
  * file length, so a loop cannot drift.
  */
 import { Sfx } from './sfx';
+import { Analysis, type AudioFrame, type BeatGrid } from './analysis';
+
+export type { AudioFrame } from './analysis';
 
 export interface PartInfo {
   id: string;
@@ -46,12 +49,6 @@ export type PlayerEvent =
   | { type: 'part'; part: number; time: number }
   | { type: 'song'; state: 'playing' | 'paused' | 'ended' }
   | { type: 'interrupted' };
-
-export interface AudioFrame {
-  low: number;
-  high: number;
-  playing: boolean;
-}
 
 interface Voice {
   part: number;
@@ -89,8 +86,7 @@ export class Player {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private music: GainNode | null = null;
-  private analyser: AnalyserNode | null = null;
-  private freq: Uint8Array<ArrayBuffer> | null = null;
+  private analysis: Analysis | null = null;
   private worker: Worker | null = null;
   private timer: number | null = null;
 
@@ -176,13 +172,19 @@ export class Player {
       limiter.attack.value = 0.002;
       limiter.release.value = 0.12;
       this.music = ctx.createGain();
-      this.analyser = ctx.createAnalyser();
-      this.analyser.fftSize = 1024;
-      this.analyser.smoothingTimeConstant = 0.55;
-      this.freq = new Uint8Array(this.analyser.frequencyBinCount);
+      // Two taps for the picture: the full output, and its low end alone
+      // (for the kick). Neither reaches the speakers.
+      const analyser = ctx.createAnalyser();
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.value = 110;
+      lowpass.Q.value = 0.7;
+      const lowTap = ctx.createAnalyser();
+      this.analysis = new Analysis(analyser, lowTap, ctx.sampleRate);
       this.music.connect(this.master);
       this.master.connect(limiter).connect(ctx.destination);
-      this.master.connect(this.analyser);
+      this.master.connect(analyser);
+      this.master.connect(lowpass).connect(lowTap);
       this.sfx.attach(ctx, this.master);
     }
     try {
@@ -432,20 +434,25 @@ export class Player {
 
   // ── Visuals ───────────────────────────────────────────────────────────
 
-  frame(): AudioFrame {
+  /** What is playing right now, as numbers for the picture (see analysis.ts). */
+  frame(): AudioFrame | null {
+    if (!this.analysis) return null;
     const playing = this.ready && !this.muted && (this.mode === 'loop' || this.songPlaying);
-    if (!playing || !this.analyser || !this.freq || !this.ctx) return { low: 0, high: 0, playing: false };
-    this.analyser.getByteFrequencyData(this.freq);
-    const binHz = this.ctx.sampleRate / this.analyser.fftSize;
-    const band = (lo: number, hi: number): number => {
-      const f = this.freq!;
-      const i0 = Math.max(1, Math.floor(lo / binHz));
-      const i1 = Math.min(f.length - 1, Math.ceil(hi / binHz));
-      let sum = 0;
-      for (let i = i0; i <= i1; i++) sum += f[i];
-      return sum / ((i1 - i0 + 1) * 255);
-    };
-    return { low: band(30, 150), high: band(5000, 14000), playing: true };
+    return this.analysis.read(playing, playing ? this.beatGrid() : null);
+  }
+
+  /**
+   * Where the music is on its beat grid. Every section starts on a bar of
+   * one continuous grid, and the full track is bounced from bar 1, so the
+   * position is exact; the listener is `latency` behind it (less ~25 ms for
+   * the frame to reach the screen).
+   */
+  private beatGrid(): BeatGrid | null {
+    const beat = this.bar / 4;
+    const lag = Math.max(0, this.latency - 0.025) / beat;
+    if (this.mode === 'loop' && this.cur >= 0) return { pos: (this.ctx!.currentTime - this.iterStart) / beat, lag };
+    if (this.mode === 'song' && this.audio) return { pos: this.audio.currentTime / beat, lag };
+    return null;
   }
 
   /** Position in the current loop, 0–1 (for the waiting line). */
