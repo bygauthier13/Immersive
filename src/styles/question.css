@@ -1138,6 +1138,12 @@ input[type='range']:focus-visible {
   animation: sent-out 0.8s 0.9s var(--ease) both;
 }
 
+/* With the orb, the whole answer area steps back, rules and frames too,
+   so nothing crosses it. */
+.q__sheet.is-sent.has-orb .q__control {
+  animation: sent-out 0.8s 0.9s var(--ease) both;
+}
+
 .q__sheet.is-sent .q__nav > :not(.q__wait) {
   opacity: 0;
   transition: opacity 0.3s var(--ease);
@@ -1307,6 +1313,127 @@ input[type='range']:focus-visible {
   }
 }
 
+/* ── The orb: a large visualizer while the phrase plays out ────────── */
+/* Above the veils, under the stage (whose ground is clear while waiting). */
+.orb {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+  container-type: size;
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 0.45s var(--ease), transform 0.6s var(--ease);
+}
+
+.orb.is-on {
+  opacity: 1;
+  transform: none;
+  /* Comes in as the question finishes stepping back. */
+  transition: opacity 0.9s 0.35s var(--ease), transform 1.2s 0.35s var(--ease);
+}
+
+.orb__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.orb__core {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.6cqmin;
+  text-align: center;
+  transform: scale(var(--pulse, 1));
+}
+
+.orb__k {
+  font-size: max(0.75rem, 2.7cqmin);
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--bone-2);
+}
+
+.orb__n {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 560;
+  font-variation-settings: 'opsz' 96;
+  font-size: 15cqmin;
+  line-height: 0.9;
+  color: var(--bone);
+}
+
+.orb__n.is-words {
+  max-width: 30cqmin;
+  font-size: 6.4cqmin;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.orb__core.is-swap > * {
+  animation: orb-swap 0.7s var(--ease) both;
+}
+
+.orb__core.is-swap > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+@keyframes orb-swap {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+    filter: blur(6px);
+  }
+}
+
+/* In a build-up, the next question and a line show under the orb. */
+.orb__foot {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  display: grid;
+  gap: 0.6rem;
+  min-width: min(16rem, 86vw);
+  padding: 0.7rem 1.1rem 0.85rem;
+  border-radius: 12px;
+  background: rgba(var(--ink-rgb), 0.8);
+  font-size: 1.0625rem;
+  text-align: center;
+  white-space: nowrap;
+  color: var(--bone-2);
+  opacity: 0;
+  transform: translate(-50%, 0.25rem);
+  transition: opacity 0.5s var(--ease);
+}
+
+.orb.is-build .orb__foot {
+  opacity: 1;
+}
+
+.orb__line {
+  position: relative;
+  display: block;
+  height: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.orb__line i {
+  position: absolute;
+  inset: 0;
+  background: var(--signal);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .q__sheet.is-sent .q__prompt,
   .q__sheet.is-sent .q__head,
@@ -1335,5 +1462,16 @@ input[type='range']:focus-visible {
   }
   .viz {
     display: none;
+  }
+  .orb,
+  .orb.is-on {
+    transform: none;
+    transition: opacity 0.3s linear;
+  }
+  .orb__core.is-swap > * {
+    animation: none;
+  }
+  .q__sheet.is-sent.has-orb .q__control {
+    animation: fadeout-soft 0.3s linear forwards;
   }
 }

@@ -65,6 +65,7 @@ An edition is everything that changes between versions: the brand and its copy, 
 - `src/edition.ts` picks one from Vite's mode: the default modes build IMMERSIVE, `--mode stickysound` builds StickySound. The choice is fixed at build time, so each bundle holds only its own edition.
 - `vite.config.ts` fills the page title, description and masthead in `index.html` from the same edition.
 - `src/brand.ts` and `src/data/questions.ts` re-export the chosen edition's brand and questions, so the rest of the code doesn't know there are two.
+- One behaviour is per edition: with `orb: true` (IMMERSIVE), a large visualizer takes the middle of the screen while the music plays out to the next question, and replaces the chapter card in the build-ups. StickySound keeps the plain waiting line and the card.
 
 StickySound was moved into its edition file as it was. Compared against the commit before the split, its questions and brand text are identical, and across 2,000 random sets of answers its track names, scene settings and read-back answers are identical too.
 
@@ -163,11 +164,12 @@ What uses it:
 |---|---|
 | The scene (`src/visual/scene.ts`) | kick: a bulge under the light and a brighter light; beat: a ring leaving the light; bass: fold depth and drift speed; highs: sheen and specular; loudness: exposure. Build-ups lean in closer as they rise. |
 | Waiting for the next part | a spectrum standing on the progress line, lit up to the playhead (`src/ui/visualizer.ts`) |
-| Build-up card | the same, in the signal colour |
+| The orb (IMMERSIVE only) | in the middle of the space the question leaves: a contour drawn from the spectrum, mirrored three times around a circle, that swells on the kick; echoes of it travel out to the rim every 50 ms; each kick sends a ring out; the rim fills up to the next question. In a build-up it names the part (*Part II*) and spins faster (`src/ui/orb.ts`). |
+| Build-up card (StickySound) | the same spectrum as the waiting line, in the signal colour |
 | Reveal | the same, above the 17-part timeline, lit up to the playhead |
 | Masthead | the sound button becomes a four-bar meter; the current progress segment swells on each kick |
 
-With the sound off or paused everything settles; with reduced motion the visualizers are hidden (the plain lines stay) and the scene doesn't pulse.
+With the sound off or paused everything settles (with the sound off there is no wait, so no orb); with reduced motion the visualizers are hidden (the plain lines stay), the orb is a still circle with its progress rim, and the scene doesn't pulse.
 
 ### Interface notes
 
@@ -240,6 +242,7 @@ src/
   ui/
     app.ts             controller: views, waiting for the downbeat, reveal, download
     visualizer.ts      spectrum bars standing on a progress line
+    orb.ts             the large waiting visualizer (editions with `orb`)
     save.ts            download, or the host's save prompt inside Claude's artifact viewer
     question.ts        per-type question renderers (all native inputs)
     typewriter.ts      the question writing itself in
@@ -292,6 +295,7 @@ All checks ran with automated Playwright runs in headless Chromium (software GPU
   - In the files themselves, the kick's click sits on the grid and its low end peaks ~40 ms later (measured with ffmpeg), which is why pulses follow the grid rather than detection.
   - Spectrum bars move across the whole width (per-band standard deviation 0.15–0.27 on loud sections) instead of sitting pinned.
   - Screenshots at 1440×900 and 390×844 of the waiting spectrum, the build-up card, the reveal and the usage terms; no horizontal overflow, no console errors.
+- **The orb (IMMERSIVE).** Screenshots at 1440×900 and 390×844 while waiting, through the first build-up and after question 15 (*Your track*), and with reduced motion (still). It shows on every wait with the sound on, takes over from the chapter card, and is gone when the next question or the reveal lands. Drawing it costs 0.4 ms a frame (median; 0.7 ms at the 95th percentile) in headless Chromium's software canvas. StickySound checked in the browser: no orb, waiting line and chapter card as before.
 
 ## Known limitations
 
@@ -302,4 +306,4 @@ All checks ran with automated Playwright runs in headless Chromium (software GPU
 - **IMMERSIVE's handle is a placeholder.** The reveal asks people to tag `@immersive`; set the real one in `src/editions/immersive.ts` (`handle`). Prices are in euros.
 - **The usage terms are plain words, not a licence.** They say what a listener may do (listen, post with a tag) and what isn't included, but they haven't been reviewed by a lawyer, and nothing checks that a post carries the tag.
 - **Picture sync depends on the browser reporting its output latency.** Chrome does. Where a browser reports none, pulses land up to a few tens of milliseconds early; with Bluetooth headphones that don't report theirs, more.
-- Contrast was measured on the previous version of these layouts (lowest 6.2:1 for text at rest). The new waiting line and chapter card were not re-measured.
+- Contrast was measured on the previous version of these layouts (lowest 6.2:1 for text at rest). The new waiting line, chapter card and orb were not re-measured; the orb's number sits on its own dark core.

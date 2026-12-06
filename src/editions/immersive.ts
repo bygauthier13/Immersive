@@ -392,4 +392,4 @@ function scene(a: Answers): SceneParams {
   return v;
 }
 
-export const IMMERSIVE: Edition = { id: 'immersive', brand, questions: QUESTIONS, title, scene };
+export const IMMERSIVE: Edition = { id: 'immersive', brand, questions: QUESTIONS, title, scene, orb: true };

@@ -25,6 +25,7 @@ import { renderControl, type Rendered } from './question';
 import { typewriter, type Typing } from './typewriter';
 import { saveFile } from './save';
 import { Visualizer } from './visualizer';
+import { Orb, type OrbBox } from './orb';
 
 type View = 'intro' | 'question' | 'reveal';
 type SongState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended';
@@ -75,6 +76,8 @@ export class App {
   private current: Current | null = null;
   private typing: Typing | null = null;
   private departure: Departure | null = null;
+  /** The large visualizer while the music plays out (editions with `orb`). */
+  private orb: Orb | null = null;
   private token = 0;
   private revealUI: { play: HTMLButtonElement; head: HTMLElement; bar: HTMLElement; secs: HTMLElement[]; time: HTMLElement; now: HTMLElement; viz: Visualizer } | null = null;
   private raf = 0;
@@ -240,6 +243,7 @@ export class App {
           // The old view starts to leave now (this arrives just ahead of the
           // downbeat), so the next question lands on the downbeat itself.
           if (!reducedMotion()) this.current?.view.classList.add('is-leaving');
+          this.dropOrb();
           this.atTime(e.time, d.token, () => this.land());
         }
         // The picture follows the music: fuller as the track builds, and each
@@ -327,6 +331,7 @@ export class App {
     const old = this.els.stage.firstElementChild as HTMLElement | null;
     const swap = (): void => {
       cancelAnimationFrame(this.raf);
+      this.dropOrb();
       this.view = view;
       document.body.classList.remove('is-scrolled');
       if (view === 'intro') this.renderIntro(true);
@@ -411,6 +416,8 @@ export class App {
         : `Question ${nextN} starts with the next phrase.`;
     c.wait.hidden = false;
     c.viz.start();
+    // A wait long enough to look at gets the orb (a short one would flicker).
+    if (EDITION.orb && d.until - p.now > 1) this.showOrb(c, last ? null : nextN);
     this.scene?.setStage('listen');
     this.announce(c.waitText.textContent);
     const tick = (): void => {
@@ -420,6 +427,7 @@ export class App {
       const f = Math.min(1, Math.max(0, (p.now - dep.from) / span));
       c.waitLine.style.setProperty('--p', f.toFixed(4));
       c.viz.progress = f;
+      if (this.orb) this.orb.progress = f;
       dep.raf = requestAnimationFrame(tick);
     };
     tick();
@@ -433,6 +441,24 @@ export class App {
     if (!c || !d || !p) return;
     const info = p.partOf(part)!;
     const chapter = this.manifest!.parts.filter((x, i) => x.kind === 'transition' && i <= part).length;
+    const orb = this.orb;
+    if (orb) {
+      // The orb names the part in its middle; the question steps aside.
+      orb.toBuild(ROMAN[chapter] ?? String(chapter + 1), `Question ${String(this.index + 2).padStart(2, '0')} is coming`);
+      c.view.classList.add('is-gone');
+      this.announce(`Part ${chapter + 1}. Building up to question ${this.index + 2}.`);
+      const start = p.now;
+      const len = info.bars * p.bar;
+      const lean = (): void => {
+        if (this.departure?.token !== d.token) return;
+        const f = Math.min(1, Math.max(0, (p.now - start) / len));
+        orb.build = f;
+        this.scene?.setBuild(f);
+        requestAnimationFrame(lean);
+      };
+      lean();
+      return;
+    }
     const viz = new Visualizer(() => this.player?.frame() ?? null, { height: 56, pitch: 7, lit: 'rgba(240, 86, 46, 0.95)' });
     const card = h('div', { class: 'chapter', 'aria-hidden': 'true' },
       h('div', { class: 'chapter__inner' },
@@ -458,6 +484,34 @@ export class App {
     tick();
   }
 
+  /** The orb, in the middle of the space the question leaves free. */
+  private showOrb(c: Current, next: number | null): void {
+    this.dropOrb();
+    c.form.classList.add('has-orb');
+    const masthead = document.querySelector('.masthead');
+    const nav = c.form.querySelector('.q__nav');
+    const where = (): OrbBox | null => {
+      if (!masthead || !nav) return null;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const form = c.form.getBoundingClientRect();
+      const top = Math.max(0, masthead.getBoundingClientRect().bottom, this.els.progress.getBoundingClientRect().bottom);
+      const bottom = Math.min(vh, nav.getBoundingClientRect().top);
+      const left = Math.max(0, form.left);
+      const right = Math.min(vw, form.right);
+      const room = bottom - top;
+      return { x: (left + right) / 2, y: top + room / 2, size: Math.min((right - left) * 0.9, room * 0.9, 600) };
+    };
+    this.orb = new Orb(() => this.player?.frame() ?? null, where, BRAND.colors)
+      .label('Next', next === null ? 'Your track' : String(next).padStart(2, '0'))
+      .start();
+  }
+
+  private dropOrb(): void {
+    this.orb?.hide();
+    this.orb = null;
+  }
+
   /** The next part has arrived (or there is no music to wait for). */
   private land(): void {
     const d = this.departure;
@@ -465,6 +519,7 @@ export class App {
     d.fired = true;
     cancelAnimationFrame(d.raf);
     this.departure = null;
+    this.dropOrb();
     this.scene?.setBuild(0);
     d.then();
   }

@@ -37,4 +37,9 @@ export interface Edition {
   title(a: Answers, seed: number): string;
   /** Answers → how the scene looks. */
   scene(a: Answers): SceneParams;
+  /**
+   * While the music plays out to the next question (and through the
+   * build-ups), a large visualizer takes the middle of the screen.
+   */
+  orb?: boolean;
 }
