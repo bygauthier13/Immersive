@@ -1,6 +1,13 @@
-# StickySound — *A feeling, in your own frequency.*
+# Immersive — fifteen questions over one original track
 
 An immersive brand questionnaire built around one original track. Fifteen questions, one at a time. Each question plays over its own section of the track, which loops while the question is on screen.
+
+It comes in two editions that share everything but the words (see [Editions](#editions)):
+
+| Edition | What it asks | Run it |
+|---|---|---|
+| **IMMERSIVE** (V2, the default) | *The survey of a fashion brand that doesn't exist yet.* Fifteen questions a new sneaker brand would ask before drawing its first collection. | `npm run dev` |
+| **StickySound** (V1, unchanged) | *A feeling, in your own frequency.* Fifteen questions about feeling and style. | `npm run dev:v1` |
 
 - The question writes itself in on the section's first beat, as if someone were typing it in front of you.
 - When you answer, the question steps back. The loop plays to its end and the next section brings the next question with it, so the track moves on rather than being cut.
@@ -8,7 +15,7 @@ An immersive brand questionnaire built around one original track. Fifteen questi
 - Hovering, touching, choosing, sliding and typing each play a quiet note in F minor, snapped to the track's grid.
 - The picture plays with the music. The fabric pulses on every kick, a ring leaves the light on the beat, the folds swell with the bass, and the sheen catches the hi-hats. While you wait for the next part, a spectrum stands on the progress line and fills up to the downbeat.
 - After the fifteenth answer the whole track plays from the top. It can be downloaded as an MP3, from that page only.
-- The reveal says how the track can be used: listen as much as you like, every day; post it on social media as long as you tag **@StickySound**; anything else isn't included.
+- The reveal says how the track can be used: listen as much as you like, every day; post it on social media as long as you tag the brand (**@immersive** / **@StickySound**); anything else isn't included.
 
 There is no account, no form backend and no microphone. Answers stay in memory for the session and are never sent anywhere.
 
@@ -24,12 +31,20 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173. Headphones are recommended.
+Then open http://localhost:5173. Headphones are recommended. That is IMMERSIVE; for StickySound:
+
+```bash
+npm run dev:v1
+```
 
 Other scripts:
 
 ```bash
-npm run build      # type-check + production build into dist/
+npm run build      # type-check + production build of IMMERSIVE into dist/
+```
+
+```bash
+npm run build:v1   # the same for StickySound
 ```
 
 ```bash
@@ -41,6 +56,43 @@ npm run check      # type-check only
 ```
 
 The production build is static: JS, CSS, self-hosted fonts and the track files in `public/tracks/`. It makes no network requests beyond its own files.
+
+## Editions
+
+An edition is everything that changes between versions: the brand and its copy, the fifteen questions, how the track is named from the answers, and how the answers dress the scene. Everything else (the music engine, the scene, the interface, the reveal) is shared.
+
+- `src/editions/immersive.ts` and `src/editions/stickysound.ts` each export one `Edition` (`src/editions/types.ts`).
+- `src/edition.ts` picks one from Vite's mode: the default modes build IMMERSIVE, `--mode stickysound` builds StickySound. The choice is fixed at build time, so each bundle holds only its own edition.
+- `vite.config.ts` fills the page title, description and masthead in `index.html` from the same edition.
+- `src/brand.ts` and `src/data/questions.ts` re-export the chosen edition's brand and questions, so the rest of the code doesn't know there are two.
+
+StickySound was moved into its edition file as it was. Compared against the commit before the split, its questions and brand text are identical, and across 2,000 random sets of answers its track names, scene settings and read-back answers are identical too.
+
+### IMMERSIVE: the fifteen questions
+
+Same question types, in the same order, as StickySound, so the same art carries them (the place tiles, the hours on the sun's arc, the colour chips; four new upper swatches).
+
+| # | Part | Question | Type | What a brand learns |
+|---|---|---|---|---|
+| 1 | I | What are sneakers *to you?* | list | the segment: function, styling, collecting, sport, identity |
+| 2 | I | Where do your sneakers *spend their life?* | places | city, outdoors, indoors, travel: outsole, durability |
+| 3 | I | Which shape do you *reach for first?* | words | low-top, runner, high-top, chunky trail, slip-on |
+| 4 | I | Comfort or looks: *where do you land?* | slider | where the line should sit between comfort and style |
+| 5 | II | Pick an upper *by touch.* | swatches | full-grain leather, suede, knit or mesh, canvas, metallic |
+| 6 | II | What lets you down *a few months in?* | list | the failure to design out: comfort, sole, creasing, fit, sameness |
+| 7 | II | Which pair did you wear *until it fell apart,* and why? | text | what earns loyalty, in their words |
+| 8 | III | When do your sneakers *work hardest?* | hours | occasion: run, commute, desk, after work, night out, late |
+| 9 | III | Which colourway would you *wear on repeat?* | colours | triple white, triple black, bone and gum, earth, cool grey, one loud colour |
+| 10 | III | How *loud* should a sneaker be? | slider | stealth … head-turner |
+| 11 | III | What would make you trust *a brand you've never heard of?* | list | quality in hand, people they rate, provenance, value, design |
+| 12 | III | What's *missing from your rotation* right now? | text | the gap in the market, in their words |
+| 13 | III | What would you pay *for a pair you love?* | list | price band, under €100 … over €300 |
+| 14 | III | Describe the pair *you can't find anywhere.* | text | the brief, in their words |
+| 15 | III | Give our first collection *one direction.* | stack | archive, minimal, technical, craft, unseen |
+
+The track is named after the pair described, from its shape, colourway, upper, hour and place: *Triple White Court*, *After Dark High-Top*, *Suede Runner, Bone & Gum*, *Tideline Slip-On*. The catalogue code starts `IM–`, and the download is `IMMERSIVE - <name>.mp3`.
+
+Like StickySound, IMMERSIVE sends nothing anywhere: the answers stay on the page. For a brand to actually read them, the site would need a backend to receive them and the privacy wording would have to change with it.
 
 ## The track
 
@@ -70,7 +122,7 @@ Track 01: **F minor, 130 BPM, 3:56**, bounced from Logic Pro.
    - MP3s are copied untouched. WAVs are encoded to AAC.
    - It checks every file: length against the bar count, tail, loudness and peaks, and where each section sits in the full track. It warns about anything odd.
    - It writes `public/tracks/<id>/` and its `manifest.json`.
-4. Point `track` in `src/brand.ts` at the folder.
+4. Point `track` in the edition's brand (`src/editions/*.ts`) at the folder.
 
 ## How the music moves
 
@@ -163,12 +215,18 @@ Persistent masthead controls:
 ## Architecture
 
 ```
+vite.config.ts             fills index.html's title and masthead from the edition
 scripts/prepare-track.mjs  Logic bounces → public/tracks/<id>/ + manifest.json
 tracks/<id>/               track.json + the producer's source files
 public/tracks/<id>/        what the site serves: sections, full.mp3, manifest.json
 src/
-  brand.ts             brand strings, colours and which track to play
-  data/questions.ts    the fifteen questions and options
+  edition.ts           which edition this build is (from Vite's mode)
+  editions/
+    types.ts           what an edition provides
+    immersive.ts       V2: brand, sneaker questions, track naming, scene mapping
+    stickysound.ts     V1: the same, as it shipped
+  brand.ts             the edition's brand strings, colours and track
+  data/questions.ts    question types; the edition's fifteen questions
   state/store.ts       in-memory answer store (no persistence)
   music/
     player.ts          section looper, transitions, reveal playback, mute/pause, beat grid
@@ -177,7 +235,7 @@ src/
     theory.ts          key label, MIDI helpers, the F-minor ladder
     text.ts            characters → notes for typing
   visual/
-    params.ts          answers → scene parameters (cloth, light, motion)
+    params.ts          what the scene can look like; shared light and material tables
     scene.ts           full-screen WebGL fabric scene, CSS fallback, grain
   ui/
     app.ts             controller: views, waiting for the downbeat, reveal, download
@@ -222,6 +280,11 @@ All checks ran with automated Playwright runs in headless Chromium (software GPU
   - Back keeps answers.
   - Reduced motion shows questions whole.
   - No horizontal overflow at those sizes.
+- **Editions.**
+  - Each bundle holds only its own edition's text (checked by searching the built JS).
+  - StickySound is unchanged (see [Editions](#editions)).
+  - IMMERSIVE walked through end to end at 1440×900 and 390×844: every question renders, no horizontal overflow, no console errors; the reveal names the track (e.g. *Triple White Court*) and the download is `IMMERSIVE - Triple White Court.mp3`, byte-identical to the master.
+  - The muted, silent, reduced-motion, instant-mute and reveal (autoplay, pause, single fetch) checks pass on IMMERSIVE. With the sound off, both editions show the next question 0.69–0.71 s after the click, measured in the page.
 - **Interface notes.** Hover and choice notes are all in F minor, land on the loop's 32nd-note grid, and stay silent when muted.
 - **Picture against the music.** Recorded frame by frame on sections 1, 2, 5, 12 and the full track at the reveal:
   - Every pulse fired within 0–0.07 of a beat (0–32 ms; the headless browser draws ~36 frames a second) after the beat was due to be heard, one per beat: 11 in 5 s at 130 BPM.
@@ -236,6 +299,7 @@ All checks ran with automated Playwright runs in headless Chromium (software GPU
 - **The loops restart dry.** The sections were bounced without audio tails, so reverb and delay are cut at each loop point. Measured tails sit about 24–32 dB under the music. If the restart is audible, re-bounce with *Include Audio Tail* on.
 - **Exclusivity is a courtesy, not a lock.** The download only appears after question 15, but this is a static site: `full.mp3` sits at a public URL and the sections add up to the track. Real exclusivity needs a server that issues a short-lived signed link after completion. Anything that plays in a browser can also be recorded.
 - **Tested on desktop Chromium only.** Not tested on Safari or Firefox, or on a physical phone. iOS sound follows the silent switch unless the browser supports `navigator.audioSession` (requested when available).
+- **IMMERSIVE's handle is a placeholder.** The reveal asks people to tag `@immersive`; set the real one in `src/editions/immersive.ts` (`handle`). Prices are in euros.
 - **The usage terms are plain words, not a licence.** They say what a listener may do (listen, post with a tag) and what isn't included, but they haven't been reviewed by a lawyer, and nothing checks that a post carries the tag.
 - **Picture sync depends on the browser reporting its output latency.** Chrome does. Where a browser reports none, pulses land up to a few tens of milliseconds early; with Bluetooth headphones that don't report theirs, more.
 - Contrast was measured on the previous version of these layouts (lowest 6.2:1 for text at rest). The new waiting line and chapter card were not re-measured.

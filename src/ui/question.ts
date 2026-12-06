@@ -201,8 +201,8 @@ function range(ctx: QuestionContext, q: RangeQuestion): Rendered {
     word.textContent = q.words[b];
     input.setAttribute('aria-valuetext', `${q.words[b]} (${v} of 100)`);
     input.style.setProperty('--fill', `${v}%`);
-    // The word itself carries the value: pace stretches it, edge thickens it.
-    if (q.id === 'pace') {
+    // The word itself carries the value: it widens, or it thickens.
+    if (q.feel === 'stretch') {
       word.style.fontStretch = `${62 + (v / 100) * 63}%`;
       word.style.fontWeight = '560';
     } else {

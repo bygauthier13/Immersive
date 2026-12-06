@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0c0b0a" />
-    <title>StickySound — A feeling, in your own frequency.</title>
+    <title>%EDITION_TITLE%</title>
     <meta
       name="description"
-      content="Fifteen questions, one track. Each question plays over its own part of an original bass-house track — answer all fifteen and it's yours to keep."
+      content="%EDITION_DESCRIPTION%"
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
@@ -25,8 +25,8 @@
 
     <header class="masthead">
       <div class="masthead__brand">
-        <span class="wordmark" data-brand="name">StickySound</span>
-        <span class="masthead__campaign"><span data-brand="campaign">Campaign Nº 01</span><span class="masthead__season" data-brand="season">One track, fifteen parts</span></span>
+        <span class="wordmark" data-brand="name">%EDITION_NAME%</span>
+        <span class="masthead__campaign"><span data-brand="campaign">%EDITION_CAMPAIGN%</span><span class="masthead__season" data-brand="season">%EDITION_SEASON%</span></span>
       </div>
       <div class="masthead__controls" id="controls" hidden></div>
       <div class="progress" id="progress" aria-hidden="true"></div>
@@ -37,7 +37,7 @@
     <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
     <noscript>
-      <p class="noscript">StickySound needs JavaScript to play its music and show the questions.</p>
+      <p class="noscript">%EDITION_NAME% needs JavaScript to play its music and show the questions.</p>
     </noscript>
 
     <script type="module" src="/src/main.ts"></script>

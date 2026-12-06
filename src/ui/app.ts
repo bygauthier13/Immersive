@@ -17,7 +17,8 @@ import { AnswerStore, type AnswerValue } from '../state/store';
 import { loadManifest, Player, type Manifest, type PlayerEvent } from '../music/player';
 import { KEY_LABEL } from '../music/theory';
 import { Scene, type Pulse } from '../visual/scene';
-import { DEFAULT_SCENE, deriveScene } from '../visual/params';
+import { DEFAULT_SCENE } from '../visual/params';
+import { EDITION } from '../edition';
 import { emphasis, h, ICON, plain, trusted } from './dom';
 import { answerText, trackName } from './portrait';
 import { renderControl, type Rendered } from './question';
@@ -113,7 +114,7 @@ export class App {
     setTimeout(boot, 1800);
 
     this.store.subscribe((answers, changed) => {
-      this.scene?.set(deriveScene(answers));
+      this.scene?.set(EDITION.scene(answers));
       if (changed) this.updateProgress();
     });
 
@@ -834,9 +835,9 @@ export class App {
       'section',
       { class: 'view reveal', 'aria-labelledby': 'track-title' },
       h('div', { class: 'reveal__hero' },
-        h('p', { class: 'eyebrow', 'data-enter': true, style: '--i:0' }, `Your track · ${name.catalog}`),
+        h('p', { class: 'eyebrow', 'data-enter': true, style: '--i:0' }, `${BRAND.reveal.kicker} · ${name.catalog}`),
         h('h1', { class: 'reveal__title display', id: 'track-title', tabindex: '-1', 'data-enter': true, style: '--i:1' }, name.title),
-        h('p', { class: 'reveal__mix', 'data-enter': true, style: '--i:2' }, 'Unlocked by fifteen answers'),
+        h('p', { class: 'reveal__mix', 'data-enter': true, style: '--i:2' }, BRAND.reveal.subtitle),
         h('p', { class: 'reveal__meta', 'data-enter': true, style: '--i:3' },
           h('span', null, m?.key ?? KEY_LABEL), h('span', null, `${this.bpm} BPM`), h('span', null, fmt(total)), h('span', null, 'Bass house')),
         h('div', { class: 'player', 'data-enter': true, style: '--i:4' },
@@ -845,7 +846,7 @@ export class App {
           actions,
           m?.full ? terms : null)),
       h('div', { class: 'reveal__body' },
-        h('p', { class: 'reveal__line' }, 'Fifteen answers, fifteen parts. Here it is, whole — and it’s yours to keep.'),
+        h('p', { class: 'reveal__line' }, BRAND.reveal.line),
         h('section', { class: 'terms', 'aria-labelledby': 'terms-title' },
           h('h2', { class: 'terms__title', id: 'terms-title' }, 'How you can use it'),
           h('ul', { class: 'terms__list' },

@@ -474,8 +474,34 @@ fieldset {
   box-shadow: 0 26px 40px -16px rgba(0, 0, 0, 1), 0 0 0 3px var(--bone);
 }
 
-.swatch--metal {
+.swatch--metal,
+.swatch--metallic {
   background: linear-gradient(102deg, #55585c 0%, #c9ccd0 18%, #7d8186 30%, #f4f5f6 44%, #8a8e93 56%, #d3d6d9 72%, #5f6267 100%);
+}
+
+/* IMMERSIVE uppers: suede, knit, canvas (leather and metallic are shared). */
+.swatch--suede {
+  /* A soft nap: the grain washed back so it reads as brushed, not gritty. */
+  background:
+    radial-gradient(90% 70% at 70% 20%, rgba(255, 228, 196, 0.16), transparent 60%),
+    linear-gradient(150deg, rgba(160, 120, 84, 0.72), rgba(120, 86, 57, 0.72)),
+    var(--noise-fine),
+    linear-gradient(150deg, #a27a55, #7a573a);
+  background-blend-mode: normal, normal, soft-light, normal;
+}
+
+.swatch--mesh {
+  background:
+    radial-gradient(circle, #23252a 0 1.3px, transparent 1.8px) 0 0 / 6px 6px,
+    radial-gradient(circle, #23252a 0 1.3px, transparent 1.8px) 3px 3px / 6px 6px,
+    linear-gradient(165deg, #9da1a7, #6c7076);
+}
+
+.swatch--canvas {
+  background:
+    repeating-linear-gradient(0deg, rgba(60, 48, 30, 0.14) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(60, 48, 30, 0.12) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #e2d9c6, #c8bda6);
 }
 
 .swatch--leather {

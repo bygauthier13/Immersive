@@ -2,11 +2,13 @@
   "name": "stickysound",
   "private": true,
   "version": "0.1.0",
-  "description": "StickySound — fifteen questions over one original bass-house track; answer them all and the track is yours.",
+  "description": "Fifteen questions over one original bass-house track; answer them all and the track is yours. Two editions: IMMERSIVE (sneakers) and StickySound.",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:v1": "vite --mode stickysound",
     "build": "tsc --noEmit && vite build",
+    "build:v1": "tsc --noEmit && vite build --mode stickysound",
     "preview": "vite preview",
     "check": "tsc --noEmit"
   },

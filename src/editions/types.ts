@@ -1,0 +1,40 @@
+/**
+ * An edition is everything that changes between versions of the survey:
+ * the brand, the fifteen questions, how the track is named from the
+ * answers and how the answers dress the scene. The engine (music, scene,
+ * interface) is shared.
+ */
+import type { Question } from '../data/questions';
+import type { Answers } from '../state/store';
+import type { SceneParams } from '../visual/params';
+
+export interface Brand {
+  name: string;
+  line: string;
+  campaign: string;
+  season: string;
+  catalogPrefix: string;
+  /** Folder under public/tracks/ holding the manifest and audio. */
+  track: string;
+  /** The page title and description (index.html). */
+  meta: { title: string; description: string };
+  invitation: { lead: string; follow: string; body: string };
+  privacy: string;
+  /** The social handle listeners must tag when they post the track. */
+  handle: string;
+  /** What people who finish may do with the track ({handle} is replaced). */
+  usage: { listen: string; post: string; other: string };
+  /** The reveal's words around the track's name. */
+  reveal: { kicker: string; subtitle: string; line: string };
+  colors: { ink: string; bone: string; signal: string };
+}
+
+export interface Edition {
+  id: 'stickysound' | 'immersive';
+  brand: Brand;
+  questions: Question[];
+  /** The track's name, drawn from the answers (`seed` is a stable hash of them). */
+  title(a: Answers, seed: number): string;
+  /** Answers → how the scene looks. */
+  scene(a: Answers): SceneParams;
+}
