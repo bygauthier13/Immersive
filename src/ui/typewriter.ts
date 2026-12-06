@@ -70,6 +70,7 @@ export function typewriter(root: HTMLElement, seed = 1): Typing {
     const ch = c.textContent ?? '';
     const next = chars[i];
     let wait = 30 + rand() * 46;
+    if (ch === '\u2060') wait = 0; // an invisible word joiner takes no keystroke
     if (ch === ' ') wait += 14;
     if (ch === ',' || ch === '—' || ch === ';') wait += 190;
     if (ch === '.' || ch === '?' || ch === '!') wait += 120;

@@ -348,6 +348,11 @@ fieldset {
   letter-spacing: -0.01em;
 }
 
+.stack.is-long .opt__label {
+  font-size: clamp(1.25rem, min(2.2vw, 3.3vh), 2.125rem);
+  line-height: 1.12;
+}
+
 .stack .opt:has(input:checked) .opt__label {
   font-style: italic;
   font-weight: 680;
@@ -474,34 +479,56 @@ fieldset {
   box-shadow: 0 26px 40px -16px rgba(0, 0, 0, 1), 0 0 0 3px var(--bone);
 }
 
-.swatch--metal,
-.swatch--metallic {
+.swatch--metal {
   background: linear-gradient(102deg, #55585c 0%, #c9ccd0 18%, #7d8186 30%, #f4f5f6 44%, #8a8e93 56%, #d3d6d9 72%, #5f6267 100%);
 }
 
-/* IMMERSIVE uppers: suede, knit, canvas (leather and metallic are shared). */
-.swatch--suede {
-  /* A soft nap: the grain washed back so it reads as brushed, not gritty. */
+/* IMMERSIVE summer fabrics. */
+.swatch--linen {
+  /* Slubby, uneven weave in natural flax. */
   background:
-    radial-gradient(90% 70% at 70% 20%, rgba(255, 228, 196, 0.16), transparent 60%),
-    linear-gradient(150deg, rgba(160, 120, 84, 0.72), rgba(120, 86, 57, 0.72)),
+    repeating-linear-gradient(0deg, rgba(80, 64, 40, 0.16) 0 1px, transparent 1px 2.6px),
+    repeating-linear-gradient(90deg, rgba(80, 64, 40, 0.12) 0 1px, transparent 1px 3.4px),
     var(--noise-fine),
-    linear-gradient(150deg, #a27a55, #7a573a);
+    linear-gradient(160deg, #dac9a9, #bba783);
   background-blend-mode: normal, normal, soft-light, normal;
 }
 
-.swatch--mesh {
+.swatch--cotton {
   background:
-    radial-gradient(circle, #23252a 0 1.3px, transparent 1.8px) 0 0 / 6px 6px,
-    radial-gradient(circle, #23252a 0 1.3px, transparent 1.8px) 3px 3px / 6px 6px,
-    linear-gradient(165deg, #9da1a7, #6c7076);
+    repeating-linear-gradient(90deg, rgba(90, 80, 64, 0.06) 0 1px, transparent 1px 2px),
+    radial-gradient(120% 80% at 30% 10%, rgba(255, 255, 255, 0.5), transparent 60%),
+    linear-gradient(160deg, #f3efe7, #dbd4c6);
 }
 
-.swatch--canvas {
+.swatch--poplin {
+  /* Fine horizontal ribs, crisp, a little sheen: shirting. */
   background:
-    repeating-linear-gradient(0deg, rgba(60, 48, 30, 0.14) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, rgba(60, 48, 30, 0.12) 0 1px, transparent 1px 3px),
-    linear-gradient(160deg, #e2d9c6, #c8bda6);
+    repeating-linear-gradient(0deg, rgba(40, 60, 90, 0.1) 0 1px, transparent 1px 2px),
+    linear-gradient(100deg, #c9d6e2, #eef3f7 45%, #c1cfdc 70%, #dde6ee);
+}
+
+.swatch--pointelle {
+  /* Open knit: small holes in a staggered grid. */
+  background:
+    radial-gradient(circle, #1a1816 0 2px, transparent 2.6px) 0 0 / 10px 10px,
+    radial-gradient(circle, #1a1816 0 2px, transparent 2.6px) 5px 5px / 10px 10px,
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 1px, transparent 1px 3px),
+    linear-gradient(165deg, #efe7da, #d6c9b4);
+}
+
+.swatch--satin {
+  /* Fluid: soft folds of light across a champagne satin. */
+  background: linear-gradient(115deg, #a8916d 0%, #e9dcc2 20%, #b8a07a 36%, #f6eddb 50%, #ad9470 66%, #dccaa8 82%, #9c8461 100%);
+}
+
+.swatch--technical {
+  /* Ripstop grid and micro-perforations. */
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.13) 0 1px, transparent 1px 8px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.13) 0 1px, transparent 1px 8px),
+    radial-gradient(circle, rgba(0, 0, 0, 0.28) 0 0.8px, transparent 1.2px) 0 0 / 4px 4px,
+    linear-gradient(160deg, #84908b, #5b6562);
 }
 
 .swatch--leather {
@@ -603,6 +630,8 @@ fieldset {
 .sky--noon { background: linear-gradient(180deg, #e9f0f2 0%, #fbfaf4 100%); }
 .sky--golden { background: linear-gradient(180deg, #6c4a5a 0%, #d3814a 55%, #f5c06a 100%); }
 .sky--night { background: linear-gradient(180deg, #070912 0%, #1b2341 70%, #3a3354 100%); }
+.sky--travel { background: linear-gradient(160deg, transparent 47%, rgba(255, 255, 255, 0.75) 48.5%, transparent 50%), linear-gradient(180deg, #86aac6 0%, #c9dbe4 60%, #efe2c8 100%); }
+.sky--allday { background: linear-gradient(90deg, #f0b38a 0%, #e9eff0 38%, #f5c06a 66%, #3a3354 86%, #141a33 100%); }
 .sky--late { background: radial-gradient(circle at 70% 30%, rgba(243, 237, 227, 0.4) 0 1px, transparent 2px), #050506; box-shadow: inset 0 0 0 1px var(--line); }
 
 .hours .opt__caption {
@@ -670,16 +699,42 @@ fieldset {
 }
 
 /* ── Range (Q4, Q10) ───────────────────────────────────────────────── */
-.range__word {
-  margin: 0 0 0.75rem;
+.range {
+  position: relative;
+}
+
+.range__word,
+.range__probe {
   font-family: var(--sans);
   font-size: clamp(2.5rem, 6vw, 5.5rem);
   line-height: 1;
   letter-spacing: -0.01em;
   text-transform: uppercase;
-  transition: font-stretch 0.25s var(--ease), font-weight 0.25s var(--ease);
   white-space: nowrap;
+}
+
+/* The line keeps its full height whatever the word, so nothing below moves;
+   a long phrase is scaled down (--fit, from the probe) and sits on the baseline. */
+.range__word {
+  display: flex;
+  align-items: flex-end;
+  height: clamp(2.5rem, 6vw, 5.5rem);
+  margin: 0 0 0.75rem;
+  font-size: calc(clamp(2.5rem, 6vw, 5.5rem) * var(--fit, 1));
+  transition: font-stretch 0.25s var(--ease), font-weight 0.25s var(--ease);
   overflow: hidden;
+}
+
+/* The probe lives in a box of no size that clips it, so it never widens the page. */
+.range__measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .range__track {
@@ -907,6 +962,36 @@ input[type='range']:focus-visible {
   }
   .chip__color {
     height: clamp(3.5rem, 9vh, 5.5rem);
+  }
+}
+
+/* Five places, six fabrics: one row on wide screens. */
+@media (min-width: 900px) {
+  .places:has(> .opt:nth-child(5)) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+/* Narrow columns: the key always sits above its label, never beside it on some and above on others. */
+.places:has(> .opt:nth-child(5)) .opt__caption {
+  flex-direction: column;
+  align-items: flex-start;
+}
+@media (min-width: 641px) {
+  .rail:has(> .opt:nth-child(6)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .rail:has(> .opt:nth-child(6)) .opt__caption {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media (max-width: 899px) {
+  /* An odd fifth place takes the whole last row, as a wide picture. */
+  .places > .opt:nth-child(5):last-child {
+    grid-column: 1 / -1;
+  }
+  .places > .opt:nth-child(5):last-child .place__img {
+    aspect-ratio: 8 / 3;
   }
 }
 
@@ -1354,7 +1439,9 @@ input[type='range']:focus-visible {
 }
 
 .orb__k {
+  max-width: 34cqmin;
   font-size: max(0.75rem, 2.7cqmin);
+  text-wrap: balance;
   font-weight: 650;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1401,13 +1488,16 @@ input[type='range']:focus-visible {
   top: 100%;
   display: grid;
   gap: 0.6rem;
+  width: max-content;
   min-width: min(16rem, 86vw);
+  max-width: min(26rem, 90vw);
   padding: 0.7rem 1.1rem 0.85rem;
   border-radius: 12px;
   background: rgba(var(--ink-rgb), 0.8);
   font-size: 1.0625rem;
+  line-height: 1.4;
   text-align: center;
-  white-space: nowrap;
+  text-wrap: balance;
   color: var(--bone-2);
   opacity: 0;
   transform: translate(-50%, 0.25rem);

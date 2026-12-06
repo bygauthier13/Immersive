@@ -112,10 +112,10 @@ export class Orb {
     return this;
   }
 
-  /** The build-up: the middle names the part, the next question shows below. */
-  toBuild(part: string, next: string): void {
-    this.label('Part', part);
-    this.sub.textContent = next;
+  /** The build-up: new words in the middle, and a line of text below. */
+  toBuild(kicker: string, main: string, sub: string): void {
+    this.label(kicker, main);
+    this.sub.textContent = sub;
     this.el.classList.add('is-build');
     this.core.classList.remove('is-swap');
     void this.core.offsetWidth;

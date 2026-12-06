@@ -27,6 +27,8 @@ import { saveFile } from './save';
 import { Visualizer } from './visualizer';
 import { Orb, type OrbBox } from './orb';
 
+const COPY = EDITION.copy;
+
 type View = 'intro' | 'question' | 'reveal';
 type SongState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended';
 
@@ -150,6 +152,10 @@ export class App {
   private get audioOK(): boolean {
     return !!this.player;
   }
+  /** The key's name as this edition writes it. */
+  private get keyName(): string {
+    return COPY.keyName ?? this.manifest?.key ?? KEY_LABEL;
+  }
   private get bpm(): number {
     return this.manifest?.bpm ?? 130;
   }
@@ -166,7 +172,7 @@ export class App {
       button?.setAttribute('aria-busy', 'true');
       button?.classList.add('is-busy');
       const sub = button?.querySelector('.round__sub');
-      if (sub) sub.textContent = 'tuning in…';
+      if (sub) sub.textContent = COPY.tuning;
       if (await this.player.unlock()) {
         this.sound = 'on';
         this.player.setMuted(false);
@@ -179,12 +185,12 @@ export class App {
           return;
         }
         this.sound = 'off';
-        this.toast('The track couldn’t load. Carrying on without sound — press “Sound” to try again.');
+        this.toast(COPY.toastLoadFailed);
       } else {
-        this.toast('Your browser kept the sound off. Press “Sound” at the top to try again.');
+        this.toast(COPY.toastBrowserOff);
       }
     } else if (withSound) {
-      this.toast('Sound isn’t available here. Everything else works.');
+      this.toast(COPY.toastNoSound);
     }
     this.index = 0;
     this.go('question', true);
@@ -192,24 +198,24 @@ export class App {
 
   private async toggleSound(): Promise<void> {
     const p = this.player;
-    if (!p) return this.toast('Sound isn’t available here.');
+    if (!p) return this.toast(COPY.toastNoSoundShort);
     if (this.sound === 'on') {
       this.sound = 'off';
       p.setMuted(true);
       this.flushDeparture();
       this.renderControls();
-      this.announce('Sound off');
+      this.announce(COPY.soundOffSay);
       return;
     }
     if (!(await p.unlock())) {
-      this.toast('Your browser kept the sound off. Try once more, or check the tab isn’t muted.');
+      this.toast(COPY.toastBrowserOffRetry);
       return;
     }
     this.sound = 'on';
     p.setMuted(false);
     if (this.view === 'question' && !this.paused) await p.jump(this.index);
     this.renderControls();
-    this.announce('Sound on');
+    this.announce(COPY.soundOnSay);
   }
 
   private async togglePause(): Promise<void> {
@@ -220,14 +226,14 @@ export class App {
       this.paused = false;
       if (!(await p.resume())) {
         this.paused = true;
-        this.toast('Couldn’t resume the sound. Tap again.');
+        this.toast(COPY.toastResumeFailed);
       } else if (this.view === 'question') await p.jump(this.index);
-      this.announce(this.paused ? 'Paused' : 'Playing');
+      this.announce(this.paused ? COPY.pausedSay : COPY.playingSay);
     } else {
       this.paused = true;
       this.flushDeparture();
       await p.pause();
-      this.announce('Paused');
+      this.announce(COPY.pausedSay);
     }
     this.renderControls();
   }
@@ -265,13 +271,13 @@ export class App {
         this.renderPlayer();
         this.renderControls();
         if (e.state === 'playing') this.startTimeline();
-        if (e.state === 'ended') this.announce('Your track has finished. Press play to hear it again.');
+        if (e.state === 'ended') this.announce(COPY.endedSay);
         break;
       case 'interrupted':
         this.paused = true;
         this.flushDeparture();
         this.renderControls();
-        this.toast('Your device paused the sound. Press play to carry on.');
+        this.toast(COPY.toastInterrupted);
         break;
     }
   }
@@ -358,7 +364,7 @@ export class App {
       c.hint.classList.remove('is-nudged');
       void c.hint.offsetWidth;
       c.hint.classList.add('is-nudged');
-      this.announce('Choose one to continue.');
+      this.announce(COPY.chooseToContinue);
       (c.radios?.[0] ?? c.focus)?.focus();
       return;
     }
@@ -410,10 +416,10 @@ export class App {
     const nextN = this.index + 2;
     const last = this.index >= QUESTION_COUNT - 1;
     c.waitText.textContent = last
-      ? 'Your track is ready at the end of this phrase.'
+      ? COPY.waitLast
       : d.transition >= 0
-        ? `Question ${nextN} comes after the build-up.`
-        : `Question ${nextN} starts with the next phrase.`;
+        ? COPY.waitBuild(nextN)
+        : COPY.waitNext(nextN);
     c.wait.hidden = false;
     c.viz.start();
     // A wait long enough to look at gets the orb (a short one would flicker).
@@ -444,9 +450,15 @@ export class App {
     const orb = this.orb;
     if (orb) {
       // The orb names the part in its middle; the question steps aside.
-      orb.toBuild(ROMAN[chapter] ?? String(chapter + 1), `Question ${String(this.index + 2).padStart(2, '0')} is coming`);
+      const interlude = EDITION.interludes?.[chapter - 1];
+      if (interlude) {
+        orb.toBuild(interlude.title, ROMAN[chapter - 1] ?? String(chapter), interlude.text);
+        this.announce(`${interlude.title}. ${interlude.text}`);
+      } else {
+        orb.toBuild(COPY.part, ROMAN[chapter] ?? String(chapter + 1), COPY.partComing(String(this.index + 2).padStart(2, '0')));
+        this.announce(COPY.partSay(chapter + 1, this.index + 2));
+      }
       c.view.classList.add('is-gone');
-      this.announce(`Part ${chapter + 1}. Building up to question ${this.index + 2}.`);
       const start = p.now;
       const len = info.bars * p.bar;
       const lean = (): void => {
@@ -462,14 +474,14 @@ export class App {
     const viz = new Visualizer(() => this.player?.frame() ?? null, { height: 56, pitch: 7, lit: 'rgba(240, 86, 46, 0.95)' });
     const card = h('div', { class: 'chapter', 'aria-hidden': 'true' },
       h('div', { class: 'chapter__inner' },
-        h('span', { class: 'chapter__k' }, 'Part'),
+        h('span', { class: 'chapter__k' }, COPY.part),
         h('span', { class: 'chapter__n' }, ROMAN[chapter] ?? String(chapter + 1)),
-        h('span', { class: 'chapter__next' }, `Question ${String(this.index + 2).padStart(2, '0')} is coming`),
+        h('span', { class: 'chapter__next' }, COPY.partComing(String(this.index + 2).padStart(2, '0'))),
         h('span', { class: 'chapter__meter' }, viz.el, h('span', { class: 'chapter__line' }, h('i')))));
     viz.start();
     c.view.classList.add('is-gone');
     c.view.append(card);
-    this.announce(`Part ${chapter + 1}. Building up to question ${this.index + 2}.`);
+    this.announce(COPY.partSay(chapter + 1, this.index + 2));
     const start = p.now;
     const len = info.bars * p.bar;
     const tick = (): void => {
@@ -503,7 +515,7 @@ export class App {
       return { x: (left + right) / 2, y: top + room / 2, size: Math.min((right - left) * 0.9, room * 0.9, 600) };
     };
     this.orb = new Orb(() => this.player?.frame() ?? null, where, BRAND.colors)
-      .label('Next', next === null ? 'Your track' : String(next).padStart(2, '0'))
+      .label(COPY.orbNext, next === null ? COPY.orbTrack : String(next).padStart(2, '0'))
       .start();
   }
 
@@ -548,10 +560,10 @@ export class App {
     if (!b.classList.contains('control--confirm')) {
       b.classList.add('control--confirm');
       b.replaceChildren(
-        h('span', { class: 'control__label--wide' }, 'Sure? Start over'),
-        h('span', { class: 'control__label--short' }, 'Sure?'),
+        h('span', { class: 'control__label--wide' }, COPY.sure),
+        h('span', { class: 'control__label--short' }, COPY.sureShort),
       );
-      this.announce('Press again to start over. Your answers will be cleared.');
+      this.announce(COPY.sureSay);
       clearTimeout(this.confirmTimer);
       this.confirmTimer = window.setTimeout(() => this.resetRestartButton(), 3500);
       return;
@@ -562,8 +574,8 @@ export class App {
   private resetRestartButton(): void {
     this.ui.restart.classList.remove('control--confirm');
     this.ui.restart.replaceChildren(
-      h('span', { class: 'control__label--wide' }, 'Start over'),
-      h('span', { class: 'control__label--short' }, 'Restart'),
+      h('span', { class: 'control__label--wide' }, COPY.startOver),
+      h('span', { class: 'control__label--short' }, COPY.startOverShort),
     );
   }
 
@@ -630,13 +642,13 @@ export class App {
       'button',
       { class: 'round', type: 'button', 'data-cta': true },
       this.audioOK ? h('span', { class: 'round__icon', 'aria-hidden': 'true' }, trusted(ICON.soundOn)) : null,
-      h('span', { class: 'round__main' }, 'Begin'),
-      this.audioOK ? h('span', { class: 'round__sub' }, 'with sound') : null,
+      h('span', { class: COPY.begin.length > 6 ? 'round__main round__main--long' : 'round__main' }, COPY.begin),
+      this.audioOK ? h('span', { class: 'round__sub' }, COPY.beginSub) : null,
     );
     begin.addEventListener('click', () => {
       if (begin.getAttribute('aria-busy') !== 'true') void this.begin(this.audioOK, begin);
     });
-    const silent = this.audioOK ? h('button', { class: 'btn btn--ghost', type: 'button' }, 'Begin without sound') : null;
+    const silent = this.audioOK ? h('button', { class: 'btn btn--ghost', type: 'button' }, COPY.beginSilent) : null;
     silent?.addEventListener('click', () => void this.begin(false));
 
     const m = this.manifest;
@@ -655,16 +667,16 @@ export class App {
           h('div', { class: 'intro__alt' },
             h('p', { class: 'intro__note' },
               this.audioOK
-                ? 'Headphones recommended. Start with your volume low — it builds. You can mute or pause at any time.'
-                : 'Sound isn’t available here, but the questions still work.'),
+                ? COPY.headphones
+                : COPY.noSoundHere),
             silent)),
         h('p', { class: 'intro__privacy', 'data-enter': true, style: '--i:5' }, BRAND.privacy)),
       h('dl', { class: 'intro__credits', 'data-enter': true, style: '--i:6' },
-        credit('Key', m?.key ?? KEY_LABEL),
-        credit('Tempo', `${this.bpm} BPM`),
-        credit('Genre', 'Bass house'),
-        credit('Track', m?.full ? fmt(m.full.seconds) : '—'),
-        credit('Yours', 'After question 15')),
+        credit(COPY.credits.key, this.keyName),
+        credit(COPY.credits.tempo, `${this.bpm} BPM`),
+        credit(COPY.credits.genre, COPY.genre),
+        credit(COPY.credits.track, m?.full ? fmt(m.full.seconds) : '—'),
+        credit(COPY.credits.yours, COPY.credits.yoursValue)),
     );
     this.els.stage.replaceChildren(view);
     this.scene?.setFocus(begin);
@@ -697,16 +709,16 @@ export class App {
 
     const cont = h('button', { class: 'btn btn--primary', type: 'submit' });
     const backBtn = h('button', { class: 'btn btn--text btn--plain', type: 'button' },
-      h('span', { class: 'btn__arrow btn__arrow--back', 'aria-hidden': 'true' }, '←'), ' Back');
+      h('span', { class: 'btn__arrow btn__arrow--back', 'aria-hidden': 'true' }, '←'), ` ${COPY.back}`);
     backBtn.addEventListener('click', () => this.back());
 
     const hintText =
       q.hint ??
       (q.kind === 'choice' || q.kind === 'visual' || q.kind === 'material' || q.kind === 'hour' || q.kind === 'palette'
-        ? 'Choose one. Change your mind as often as you like.'
+        ? COPY.chooseOne
         : '');
     const hint = h('p', { class: 'q__hint', id: 'q-hint', 'data-enter': true, style: '--i:2' },
-      h('span', { class: 'tag' }, q.required ? 'Required' : 'Optional'),
+      h('span', { class: 'tag' }, q.required ? COPY.required : COPY.optional),
       hintText);
     const keys = keysHint(q, control.radios?.length ?? 0);
 
@@ -737,8 +749,8 @@ export class App {
       h('header', { class: 'q__head', 'data-enter': true, style: '--i:0' },
         h('p', { class: 'q__count' },
           h('span', { class: 'q__num', 'aria-hidden': 'true' }, String(this.index + 1).padStart(2, '0')),
-          h('span', { class: 'q__of', 'aria-hidden': 'true' }, `of ${QUESTION_COUNT}`),
-          h('span', { class: 'sr-only' }, `Question ${this.index + 1} of ${QUESTION_COUNT}`))),
+          h('span', { class: 'q__of', 'aria-hidden': 'true' }, COPY.of(QUESTION_COUNT)),
+          h('span', { class: 'sr-only' }, COPY.questionOf(this.index + 1, QUESTION_COUNT)))),
       prompt,
       body,
       nav,
@@ -753,7 +765,7 @@ export class App {
     this.updateQuestionState(value);
     this.els.stage.replaceChildren(view);
     this.scene?.setFocus(cont);
-    this.announce(`Question ${this.index + 1} of ${QUESTION_COUNT}`);
+    this.announce(COPY.questionOf(this.index + 1, QUESTION_COUNT));
 
     const ready = (): void => {
       view.classList.remove('is-typing');
@@ -799,7 +811,7 @@ export class App {
     const q = c.q;
     const answered = value !== undefined;
     const isLast = this.index === QUESTION_COUNT - 1;
-    const label = !q.required && !answered ? 'Skip' : isLast ? 'Finish my track' : 'Continue';
+    const label = !q.required && !answered ? COPY.skip : isLast ? COPY.finish : COPY.next;
     c.cont.replaceChildren(label, ' ', h('span', { class: 'btn__arrow', 'aria-hidden': 'true' }, '→'));
     c.cont.setAttribute('aria-disabled', String(q.required && !answered && q.kind !== 'range'));
   }
@@ -814,8 +826,8 @@ export class App {
       h('span', { class: 'control__dot', 'aria-hidden': 'true' }),
       h('span', { class: 'control__eq', 'aria-hidden': 'true' }, this.eq),
       h('span', { class: 'control__icon', 'aria-hidden': 'true' }, trusted(on ? ICON.soundOn : ICON.soundOff)),
-      h('span', { class: 'control__sr-narrow' }, 'Sound'),
-      h('span', { class: 'control__state', 'aria-hidden': 'true' }, on ? 'on' : 'off'),
+      h('span', { class: 'control__sr-narrow' }, COPY.sound),
+      h('span', { class: 'control__state', 'aria-hidden': 'true' }, on ? COPY.on : COPY.off),
     );
     s.hidden = !this.audioOK;
 
@@ -823,8 +835,8 @@ export class App {
     const songLive = this.view === 'reveal' && (this.song === 'playing' || this.song === 'paused');
     const showPaused = this.view === 'reveal' ? this.song !== 'playing' : this.paused;
     p.hidden = !this.player || this.sound === 'off' || (this.view === 'reveal' ? !songLive : !this.player.ready && !this.paused);
-    p.setAttribute('aria-label', showPaused ? 'Play music' : 'Pause music');
-    p.replaceChildren(trusted(showPaused ? ICON.play : ICON.pause), h('span', { class: 'control__label--wide' }, showPaused ? 'Play' : 'Pause'));
+    p.setAttribute('aria-label', showPaused ? COPY.playMusic : COPY.pauseMusic);
+    p.replaceChildren(trusted(showPaused ? ICON.play : ICON.pause), h('span', { class: 'control__label--wide' }, showPaused ? COPY.play : COPY.pause));
     p.classList.add('control--icon-narrow');
   }
 
@@ -854,7 +866,7 @@ export class App {
 
     const play = h('button', { class: 'round player__play', type: 'button', 'data-cta': true });
     play.addEventListener('click', () => void this.playButton());
-    const replay = h('button', { class: 'btn btn--ghost', type: 'button' }, trusted(ICON.replay), 'From the top');
+    const replay = h('button', { class: 'btn btn--ghost', type: 'button' }, trusted(ICON.replay), COPY.fromTheTop);
     replay.addEventListener('click', () => void this.replay());
 
     const parts = m?.parts ?? [];
@@ -872,8 +884,7 @@ export class App {
     if (m?.full) actions.append(this.downloadButton(name.title));
     const handle = (text: string): Array<string | HTMLElement> =>
       text.split('{handle}').flatMap((part, i) => (i ? [h('strong', null, BRAND.handle), part] : [part]));
-    const terms = h('p', { class: 'player__terms' },
-      'Yours to play every day. On social media, tag ', h('strong', null, BRAND.handle), '.');
+    const terms = h('p', { class: 'player__terms' }, handle(COPY.playerTerms));
 
     const rows = QUESTIONS.map((q, i) => {
       const a = answerText(q, answers[q.id]);
@@ -883,7 +894,7 @@ export class App {
         h('span', { class: `label__answer${a.empty ? ' is-empty' : ''}` }, a.text));
     });
 
-    const restart = h('button', { class: 'btn btn--ghost', type: 'button' }, 'Begin again');
+    const restart = h('button', { class: 'btn btn--ghost', type: 'button' }, COPY.beginAgain);
     restart.addEventListener('click', () => this.restart());
 
     const view = h(
@@ -894,7 +905,7 @@ export class App {
         h('h1', { class: 'reveal__title display', id: 'track-title', tabindex: '-1', 'data-enter': true, style: '--i:1' }, name.title),
         h('p', { class: 'reveal__mix', 'data-enter': true, style: '--i:2' }, BRAND.reveal.subtitle),
         h('p', { class: 'reveal__meta', 'data-enter': true, style: '--i:3' },
-          h('span', null, m?.key ?? KEY_LABEL), h('span', null, `${this.bpm} BPM`), h('span', null, fmt(total)), h('span', null, 'Bass house')),
+          h('span', null, this.keyName), h('span', null, `${this.bpm} BPM`), h('span', null, fmt(total)), h('span', null, COPY.genre)),
         h('div', { class: 'player', 'data-enter': true, style: '--i:4' },
           play,
           h('div', { class: 'timeline' }, viz.el, bar, time),
@@ -903,22 +914,22 @@ export class App {
       h('div', { class: 'reveal__body' },
         h('p', { class: 'reveal__line' }, BRAND.reveal.line),
         h('section', { class: 'terms', 'aria-labelledby': 'terms-title' },
-          h('h2', { class: 'terms__title', id: 'terms-title' }, 'How you can use it'),
+          h('h2', { class: 'terms__title', id: 'terms-title' }, COPY.howToUse),
           h('ul', { class: 'terms__list' },
-            h('li', { class: 'terms__item is-yes' }, h('span', { class: 'terms__k' }, 'Listen'), h('span', null, handle(BRAND.usage.listen))),
-            h('li', { class: 'terms__item is-yes' }, h('span', { class: 'terms__k' }, 'Post'), h('span', null, handle(BRAND.usage.post))),
-            h('li', { class: 'terms__item is-no' }, h('span', { class: 'terms__k' }, 'Not included'), h('span', null, handle(BRAND.usage.other))))),
+            h('li', { class: 'terms__item is-yes' }, h('span', { class: 'terms__k' }, COPY.listen), h('span', null, handle(BRAND.usage.listen))),
+            h('li', { class: 'terms__item is-yes' }, h('span', { class: 'terms__k' }, COPY.post), h('span', null, handle(BRAND.usage.post))),
+            h('li', { class: 'terms__item is-no' }, h('span', { class: 'terms__k' }, COPY.notIncluded), h('span', null, handle(BRAND.usage.other))))),
         h('section', { class: 'label', 'aria-labelledby': 'label-title' },
           h('div', { class: 'label__head' },
-            h('h2', { class: 'label__title', id: 'label-title' }, 'Your answers'),
+            h('h2', { class: 'label__title', id: 'label-title' }, COPY.yourAnswers),
             h('p', { class: 'label__care' }, `${name.title} · ${name.catalog}`)),
           h('ol', { class: 'label__rows' }, rows),
           h('div', { class: 'label__foot' },
-            h('span', null, `${m?.key ?? KEY_LABEL} at ${this.bpm} BPM. Care: play loud, wear often.`),
+            h('span', null, COPY.care(this.keyName, this.bpm)),
             h('span', null, BRAND.name))),
         h('footer', { class: 'reveal__foot' },
           h('p', { class: 'reveal__privacy' },
-            `${BRAND.line} Your answers were never sent anywhere, and they’re gone when you close the page.`),
+            `${BRAND.line} ${COPY.neverSent}`),
           restart)),
     );
 
@@ -935,7 +946,7 @@ export class App {
     void this.loadTrack();
     const p = this.player;
     if (p && this.sound === 'on' && !this.paused && p.ready) {
-      this.announce(`Your track is ready: ${name.title}. It starts in a moment.`);
+      this.announce(COPY.readySay(name.title));
       this.song = 'loading';
       this.renderPlayer();
       void this.loadTrack().then(async (t) => {
@@ -945,7 +956,7 @@ export class App {
         this.song = 'idle';
         this.renderPlayer();
       });
-    } else this.announce(`Your track is ready: ${name.title}. Press play to hear it from the top.`);
+    } else this.announce(COPY.readyPressSay(name.title));
   }
 
   /** Fetch the finished track once, with progress, into a local copy. */
@@ -990,12 +1001,12 @@ export class App {
     const ui = this.revealUI;
     if (!ui) return;
     const f = this.trackProgress;
-    ui.now.textContent = f > 0 && f < 1 ? `Loading ${Math.round(f * 100)}%` : '';
+    ui.now.textContent = f > 0 && f < 1 ? COPY.loading(Math.round(f * 100)) : '';
   }
 
   private async playButton(): Promise<void> {
     const p = this.player;
-    if (!p) return this.toast('Sound isn’t available here. You can still download the track.');
+    if (!p) return this.toast(COPY.toastNoSoundDownload);
     if (this.song === 'playing') {
       p.pauseSong();
       return;
@@ -1009,7 +1020,7 @@ export class App {
     if (!ok) {
       this.song = 'idle';
       this.renderPlayer();
-      this.toast('The track couldn’t play. Try again, or download it.');
+      this.toast(COPY.toastPlayFailed);
     }
   }
 
@@ -1028,7 +1039,7 @@ export class App {
   private async wantSound(): Promise<boolean> {
     const p = this.player;
     if (!p || !(await p.unlock())) {
-      this.toast('Sound isn’t available right now. You can still download the track.');
+      this.toast(COPY.toastNoSoundNow);
       return false;
     }
     if (this.sound === 'off') {
@@ -1044,7 +1055,7 @@ export class App {
     if (!ui) return;
     const playing = this.song === 'playing' || this.song === 'loading';
     ui.play.replaceChildren(trusted(playing ? ICON.pause : ICON.play));
-    ui.play.setAttribute('aria-label', playing ? 'Pause your track' : this.song === 'ended' ? 'Play your track again' : 'Play your track');
+    ui.play.setAttribute('aria-label', playing ? COPY.pauseTrack : this.song === 'ended' ? COPY.playAgain : COPY.playTrack);
     ui.play.classList.toggle('is-busy', this.song === 'loading');
     if (!playing) this.scene?.setEnergy(0.6);
   }
@@ -1073,7 +1084,7 @@ export class App {
         if (now >= 0 && shown >= -1) this.scene?.ripple();
         shown = now;
         ui.secs.forEach((el, i) => el.classList.toggle('is-now', i === now));
-        ui.now.textContent = s ? (s.kind === 'transition' ? 'Build-up' : `Part ${(s.question ?? 0) + 1}`) : '';
+        ui.now.textContent = s ? (s.kind === 'transition' ? COPY.buildUp : COPY.partN((s.question ?? 0) + 1)) : '';
         if (s) this.scene?.setEnergy(s.kind === 'transition' ? 1 : 0.4 + 0.6 * ((s.question ?? 0) / (QUESTION_COUNT - 1)));
       }
       if (this.song === 'playing' || this.song === 'loading') this.raf = requestAnimationFrame(tick);
@@ -1083,25 +1094,25 @@ export class App {
 
   /** The finished track, only on this page, only after the fifteenth answer. */
   private downloadButton(title: string): HTMLButtonElement {
-    const btn = h('button', { class: 'btn btn--ghost', type: 'button' }, 'Download .mp3');
+    const btn = h('button', { class: 'btn btn--ghost', type: 'button' }, COPY.download);
     btn.addEventListener('click', async () => {
       if (btn.getAttribute('aria-busy') === 'true') return;
       btn.setAttribute('aria-busy', 'true');
-      const show = (): void => void (btn.textContent = `Preparing… ${Math.round(this.trackProgress * 100)}%`);
+      const show = (): void => void (btn.textContent = COPY.preparing(Math.round(this.trackProgress * 100)));
       const timer = window.setInterval(show, 120);
       show();
       try {
         const t = await this.loadTrack();
         window.clearInterval(timer);
         if (!t) throw new Error('track unavailable');
-        btn.textContent = 'Saving…';
+        btn.textContent = COPY.saving;
         const outcome = await saveFile(t.blob, fileName(`${BRAND.name} - ${title}`));
         if (outcome === 'failed') throw new Error('save failed');
-        btn.textContent = outcome === 'saved' ? 'Saved — download again' : 'Download .mp3';
-        if (outcome === 'saved') this.announce('Your track has been downloaded as an MP3 file.');
+        btn.textContent = outcome === 'saved' ? COPY.saved : COPY.download;
+        if (outcome === 'saved') this.announce(COPY.downloadedSay);
       } catch (err) {
         console.error(err);
-        btn.textContent = 'Couldn’t download — try again';
+        btn.textContent = COPY.downloadFailed;
       } finally {
         window.clearInterval(timer);
         btn.removeAttribute('aria-busy');
@@ -1136,12 +1147,12 @@ function fileName(name: string): string {
     .replace(/[\s.]+$/, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return `${ascii || 'Your track'}.mp3`;
+  return `${ascii || COPY.fileFallback}.mp3`;
 }
 
 function keysHint(q: Question, count: number): HTMLElement | string {
   if (q.kind === 'text') return '';
-  if (q.kind === 'range') return h('span', null, h('kbd', null, '←'), ' ', h('kbd', null, '→'), ' then ', h('kbd', null, 'Enter'));
+  if (q.kind === 'range') return h('span', null, h('kbd', null, '←'), ' ', h('kbd', null, '→'), ` ${COPY.then} `, h('kbd', null, COPY.enterKey));
   if (!count) return '';
-  return h('span', null, 'Keys ', h('kbd', null, 'A'), '–', h('kbd', null, 'ABCDEF'[count - 1]), ' then ', h('kbd', null, 'Enter'));
+  return h('span', null, `${COPY.keys} `, h('kbd', null, 'A'), '–', h('kbd', null, 'ABCDEF'[count - 1]), ` ${COPY.then} `, h('kbd', null, COPY.enterKey));
 }

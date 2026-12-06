@@ -31,7 +31,7 @@ export function answerText(q: Question, value: AnswerValue | undefined): { text:
   if (q.kind === 'text') {
     const t = typeof value === 'string' ? value.trim() : '';
     const short = t.length > 64 ? `${t.slice(0, 62).trimEnd()}…` : t;
-    return { text: t ? `“${short}”` : 'Left unsaid', empty: !t };
+    return { text: t ? EDITION.copy.quote(short) : EDITION.copy.leftUnsaid, empty: !t };
   }
   const opt = q.options.find((o) => o.id === value);
   return opt ? { text: opt.label, empty: false } : { text: '—', empty: true };

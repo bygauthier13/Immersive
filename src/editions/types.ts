@@ -7,6 +7,7 @@
 import type { Question } from '../data/questions';
 import type { Answers } from '../state/store';
 import type { SceneParams } from '../visual/params';
+import type { Copy } from './copy';
 
 export interface Brand {
   name: string;
@@ -37,9 +38,16 @@ export interface Edition {
   title(a: Answers, seed: number): string;
   /** Answers → how the scene looks. */
   scene(a: Answers): SceneParams;
+  /** The interface's own words, in the edition's language. */
+  copy: Copy;
   /**
    * While the music plays out to the next question (and through the
    * build-ups), a large visualizer takes the middle of the screen.
    */
   orb?: boolean;
+  /**
+   * What the orb says during each build-up, in order (the track has two).
+   * Without them it names the part (Part II, Part III).
+   */
+  interludes?: Array<{ title: string; text: string }>;
 }

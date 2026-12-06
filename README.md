@@ -6,16 +6,16 @@ It comes in two editions that share everything but the words (see [Editions](#ed
 
 | Edition | What it asks | Run it |
 |---|---|---|
-| **IMMERSIVE** (V2, the default) | *The survey of a fashion brand that doesn't exist yet.* Fifteen questions a new sneaker brand would ask before drawing its first collection. | `npm run dev` |
+| **IMMERSIVE** (V2, the default) | *Démo Elsewhere · Été 2027.* In French, for prospects in France: fifteen questions a fashion brand (the demo brand *Elsewhere*) would ask before designing its summer 2027 collection. | `npm run dev` |
 | **StickySound** (V1, unchanged) | *A feeling, in your own frequency.* Fifteen questions about feeling and style. | `npm run dev:v1` |
 
 - The question writes itself in on the section's first beat, as if someone were typing it in front of you.
 - When you answer, the question steps back. The loop plays to its end and the next section brings the next question with it, so the track moves on rather than being cut.
-- At two points the producer placed a build-up: a chapter card shows while it plays, and the next question lands on the drop.
+- At two points the producer placed a build-up: a chapter card shows while it plays (in IMMERSIVE, the orb carries a short *Interlude musical* text instead), and the next question lands on the drop.
 - Hovering, touching, choosing, sliding and typing each play a quiet note in F minor, snapped to the track's grid.
 - The picture plays with the music. The fabric pulses on every kick, a ring leaves the light on the beat, the folds swell with the bass, and the sheen catches the hi-hats. While you wait for the next part, a spectrum stands on the progress line and fills up to the downbeat.
 - After the fifteenth answer the whole track plays from the top. It can be downloaded as an MP3, from that page only.
-- The reveal says how the track can be used: listen as much as you like, every day; post it on social media as long as you tag the brand (**@immersive** / **@StickySound**); anything else isn't included.
+- The reveal says how the track can be used: listen as much as you like, every day; post it on social media as long as you tag the brand (**@elsewhere** / **@StickySound**); anything else isn't included.
 
 There is no account, no form backend and no microphone. Answers stay in memory for the session and are never sent anywhere.
 
@@ -65,33 +65,39 @@ An edition is everything that changes between versions: the brand and its copy, 
 - `src/edition.ts` picks one from Vite's mode: the default modes build IMMERSIVE, `--mode stickysound` builds StickySound. The choice is fixed at build time, so each bundle holds only its own edition.
 - `vite.config.ts` fills the page title, description and masthead in `index.html` from the same edition.
 - `src/brand.ts` and `src/data/questions.ts` re-export the chosen edition's brand and questions, so the rest of the code doesn't know there are two.
-- One behaviour is per edition: with `orb: true` (IMMERSIVE), a large visualizer takes the middle of the screen while the music plays out to the next question, and replaces the chapter card in the build-ups. StickySound keeps the plain waiting line and the card.
+- Every interface string (buttons, hints, toasts, screen-reader announcements, the reveal) is in the edition's `copy`, from `src/editions/copy.ts`: `EN` for StickySound, `FR` for IMMERSIVE. `vite.config.ts` also sets `<html lang>` and the no-script line from it.
+- One behaviour is per edition: with `orb: true` (IMMERSIVE), a large visualizer takes the middle of the screen while the music plays out to the next question, and replaces the chapter card in the build-ups. With `interludes`, the orb shows the edition's own title and text in each build-up. StickySound keeps the plain waiting line and the card.
+- An option can borrow art made for another id (`art: 'coast'`), and a colour option can be several bands (`swatches: [...]`, shown as *3 tons*). That is how IMMERSIVE's places, fabrics, hours and palettes reuse the existing pictures.
 
-StickySound was moved into its edition file as it was. Compared against the commit before the split, its questions and brand text are identical, and across 2,000 random sets of answers its track names, scene settings and read-back answers are identical too.
+StickySound was moved into its edition file as it was. Compared against the commit before the split, its questions and brand text are identical, and across 2,000 random sets of answers its track names, scene settings and read-back answers are identical too. When the interface strings moved into `copy`, every string StickySound shows or announces was captured on 40 screens before and after: identical (the one addition is an invisible, `aria-hidden` copy of the slider word that measures it).
 
-### IMMERSIVE: the fifteen questions
+### IMMERSIVE: the fifteen questions (in French)
 
-Same question types, in the same order, as StickySound, so the same art carries them (the place tiles, the hours on the sun's arc, the colour chips; four new upper swatches).
+The questions, the body text, the two interlude texts and the reveal's title and subtitle are the client's. Same question types as StickySound, in the same order, so the same art carries them: two new places (*day*, *office*) and a fifth one, *partout*; six fabric swatches; two new skies (*voyage*, *du matin au soir*); and palettes drawn as three bands.
 
 | # | Part | Question | Type | What a brand learns |
 |---|---|---|---|---|
-| 1 | I | What are sneakers *to you?* | list | the segment: function, styling, collecting, sport, identity |
-| 2 | I | Where do your sneakers *spend their life?* | places | city, outdoors, indoors, travel: outsole, durability |
-| 3 | I | Which shape do you *reach for first?* | words | low-top, runner, high-top, chunky trail, slip-on |
-| 4 | I | Comfort or looks: *where do you land?* | slider | where the line should sit between comfort and style |
-| 5 | II | Pick an upper *by touch.* | swatches | full-grain leather, suede, knit or mesh, canvas, metallic |
-| 6 | II | What lets you down *a few months in?* | list | the failure to design out: comfort, sole, creasing, fit, sameness |
-| 7 | II | Which pair did you wear *until it fell apart,* and why? | text | what earns loyalty, in their words |
-| 8 | III | When do your sneakers *work hardest?* | hours | occasion: run, commute, desk, after work, night out, late |
-| 9 | III | Which colourway would you *wear on repeat?* | colours | triple white, triple black, bone and gum, earth, cool grey, one loud colour |
-| 10 | III | How *loud* should a sneaker be? | slider | stealth … head-turner |
-| 11 | III | What would make you trust *a brand you've never heard of?* | list | quality in hand, people they rate, provenance, value, design |
-| 12 | III | What's *missing from your rotation* right now? | text | the gap in the market, in their words |
-| 13 | III | What would you pay *for a pair you love?* | list | price band, under €100 … over €300 |
-| 14 | III | Describe the pair *you can't find anywhere.* | text | the brief, in their words |
-| 15 | III | Give our first collection *one direction.* | stack | archive, minimal, technical, craft, unseen |
+| 1 | I | Pour l’été prochain, quelle pièce aimeriez-vous *trouver plus facilement ?* | list | the piece people can't find: dress, shirt, trousers, layer, set, accessory |
+| 2 | I | Où porteriez-vous *le plus cette pièce ?* | places | city, work, holidays, evening, everywhere |
+| 3 | I | Dans une tenue d’été, *quelle pièce donne le ton ?* | words | the statement piece |
+| 4 | I | Pour une pièce d’été, *qu’est-ce qui compte le plus ?* | slider | lightness … allure |
+| 5 | II | Quelle matière *vous attire pour l’été ?* | swatches | linen, light cotton, poplin, pointelle, satin, technical |
+| 6 | II | Qu’est-ce qui vous fait le plus *renoncer à une pièce d’été ?* | list | the reason not to buy: heat, cut, creasing, styling, one occasion, price |
+| 7 | II | Quelle pièce avez-vous *le plus portée l’été dernier,* et pourquoi ? | text | what earns loyalty, in their words |
+| 8 | III | À quel moment avez-vous le plus besoin *d’une tenue qui fonctionne ?* | hours | morning, workday, lunch, travel, evening, all day |
+| 9 | III | Quelle palette *vous ressemble* pour l’Été 2027 ? | colours | ecru, earth, pastel, blue, bright, neutral with one accent |
+| 10 | III | Quelle place *la couleur* devrait-elle prendre dans la collection ? | slider | easy tones … colours that catch the eye |
+| 11 | III | Qu’est-ce qui vous ferait choisir *une pièce d’été Elsewhere ?* | list | the deciding reason: cut, feel, versatility, detail, provenance, value |
+| 12 | III | Quelle pièce aimeriez-vous *qu’Elsewhere imagine* pour l’été prochain ? | text | the gap, in their words |
+| 13 | III | Quel budget vous semblerait juste pour une pièce *que vous porterez tout l’été ?* | list | price band, under 75 € … over 400 € |
+| 14 | III | Imaginez *votre tenue idéale* pour une longue journée d’été. Quelles pièces la composent ? | text | the outfit, in their words |
+| 15 | III | Si Elsewhere devait retenir une seule direction pour l’Été 2027, *laquelle choisiriez-vous ?* | stack | essentials, easy elegance, natural fabrics, bolder colour, the unexpected |
 
-The track is named after the pair described, from its shape, colourway, upper, hour and place: *Triple White Court*, *After Dark High-Top*, *Suede Runner, Bone & Gum*, *Tideline Slip-On*. The catalogue code starts `IM–`, and the download is `IMMERSIVE - <name>.mp3`.
+The *Interlude musical* texts play in the two build-ups the track has, after questions 4 and 7 (the client's draft placed them after 7 and 11; moving them means the producer re-bouncing the transitions at those points).
+
+The track is named after the summer described, from the piece, fabric, palette, moment and place: *Chemise en popeline*, *Soir d’été en satin*, *Sel, sable*, *Midi, pastel*. The catalogue code starts `IM–`, and the download is `IMMERSIVE - <name>.mp3`.
+
+French typography: a narrow no-break space before `? ! ; :`, a no-break space before `€` and `%`, « » around quoted answers, and a word joiner after hyphens in the questions so *qu’est-ce* or *aimeriez-vous* never splits across lines.
 
 Like StickySound, IMMERSIVE sends nothing anywhere: the answers stay on the page. For a brand to actually read them, the site would need a backend to receive them and the privacy wording would have to change with it.
 
@@ -164,7 +170,7 @@ What uses it:
 |---|---|
 | The scene (`src/visual/scene.ts`) | kick: a bulge under the light and a brighter light; beat: a ring leaving the light; bass: fold depth and drift speed; highs: sheen and specular; loudness: exposure. Build-ups lean in closer as they rise. |
 | Waiting for the next part | a spectrum standing on the progress line, lit up to the playhead (`src/ui/visualizer.ts`) |
-| The orb (IMMERSIVE only) | in the middle of the space the question leaves: a contour drawn from the spectrum, mirrored three times around a circle, that swells on the kick; echoes of it travel out to the rim every 50 ms; each kick sends a ring out; the rim fills up to the next question. In a build-up it names the part (*Part II*) and spins faster (`src/ui/orb.ts`). |
+| The orb (IMMERSIVE only) | in the middle of the space the question leaves: a contour drawn from the spectrum, mirrored three times around a circle, that swells on the kick; echoes of it travel out to the rim every 50 ms; each kick sends a ring out; the rim fills up to the next question. In a build-up it names the part (*Part II*), or shows the edition's interlude (*Interlude musical*, I or II, with its text), and spins faster (`src/ui/orb.ts`). |
 | Build-up card (StickySound) | the same spectrum as the waiting line, in the signal colour |
 | Reveal | the same, above the 17-part timeline, lit up to the playhead |
 | Masthead | the sound button becomes a four-bar meter; the current progress segment swells on each kick |
@@ -225,7 +231,8 @@ src/
   edition.ts           which edition this build is (from Vite's mode)
   editions/
     types.ts           what an edition provides
-    immersive.ts       V2: brand, sneaker questions, track naming, scene mapping
+    copy.ts            every interface string, in English (EN) and French (FR)
+    immersive.ts       V2, in French: Elsewhere demo brand, questions, interludes, track naming, scene mapping
     stickysound.ts     V1: the same, as it shipped
   brand.ts             the edition's brand strings, colours and track
   data/questions.ts    question types; the edition's fifteen questions
@@ -286,7 +293,8 @@ All checks ran with automated Playwright runs in headless Chromium (software GPU
 - **Editions.**
   - Each bundle holds only its own edition's text (checked by searching the built JS).
   - StickySound is unchanged (see [Editions](#editions)).
-  - IMMERSIVE walked through end to end at 1440×900 and 390×844: every question renders, no horizontal overflow, no console errors; the reveal names the track (e.g. *Triple White Court*) and the download is `IMMERSIVE - Triple White Court.mp3`, byte-identical to the master.
+  - IMMERSIVE (French) walked through end to end at 1440×900 and 390×844: every question renders, no horizontal overflow, no console errors; the reveal names the track (e.g. *Sel, sable*) and the download is `IMMERSIVE - Sel, sable.mp3`. With the sound on, the orb shows *Suivante 02* on a wait and both interludes with their text, and the announcements are in French.
+  - Long French text checked on screen: the round *Commencer* button, the five places and six fabrics on one row, the slider word scaled to its line (*Des couleurs qui attirent le regard*), the last question's five phrases fitting above the buttons.
   - The muted, silent, reduced-motion, instant-mute and reveal (autoplay, pause, single fetch) checks pass on IMMERSIVE. With the sound off, both editions show the next question 0.69–0.71 s after the click, measured in the page.
 - **Interface notes.** Hover and choice notes are all in F minor, land on the loop's 32nd-note grid, and stay silent when muted.
 - **Picture against the music.** Recorded frame by frame on sections 1, 2, 5, 12 and the full track at the reveal:
@@ -303,7 +311,8 @@ All checks ran with automated Playwright runs in headless Chromium (software GPU
 - **The loops restart dry.** The sections were bounced without audio tails, so reverb and delay are cut at each loop point. Measured tails sit about 24–32 dB under the music. If the restart is audible, re-bounce with *Include Audio Tail* on.
 - **Exclusivity is a courtesy, not a lock.** The download only appears after question 15, but this is a static site: `full.mp3` sits at a public URL and the sections add up to the track. Real exclusivity needs a server that issues a short-lived signed link after completion. Anything that plays in a browser can also be recorded.
 - **Tested on desktop Chromium only.** Not tested on Safari or Firefox, or on a physical phone. iOS sound follows the silent switch unless the browser supports `navigator.audioSession` (requested when available).
-- **IMMERSIVE's handle is a placeholder.** The reveal asks people to tag `@immersive`; set the real one in `src/editions/immersive.ts` (`handle`). Prices are in euros.
+- **IMMERSIVE's brand and handle are placeholders.** *Elsewhere* is used as a demo name and the reveal asks people to tag `@elsewhere`; for a real client, set the brand, `handle` and usage terms in `src/editions/immersive.ts`, and check that the name and handle aren't someone else's.
+- **Some French text was written here, not by the client:** the intro headline and kicker, the page description, the privacy line, the hints, the middle words of the two sliders, which words of each question are in italics, the usage terms, the reveal's closing line, the track-name vocabulary and all interface copy (`FR` in `src/editions/copy.ts`). Worth a read by a native speaker before it goes to a client.
 - **The usage terms are plain words, not a licence.** They say what a listener may do (listen, post with a tag) and what isn't included, but they haven't been reviewed by a lawyer, and nothing checks that a post carries the tag.
 - **Picture sync depends on the browser reporting its output latency.** Chrome does. Where a browser reports none, pulses land up to a few tens of milliseconds early; with Bluetooth headphones that don't report theirs, more.
 - Contrast was measured on the previous version of these layouts (lowest 6.2:1 for text at rest). The new waiting line, chapter card and orb were not re-measured; the orb's number sits on its own dark core.

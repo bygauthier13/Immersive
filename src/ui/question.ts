@@ -7,6 +7,7 @@ import type { ChoiceQuestion, Option, Question, RangeQuestion, TextQuestion, Vis
 import { rangeBand } from '../data/questions';
 import type { AnswerValue } from '../state/store';
 import { ladderIndex } from '../music/text';
+import { EDITION } from '../edition';
 import { h, svg, trusted } from './dom';
 
 export interface QuestionContext {
@@ -74,7 +75,9 @@ function choice(ctx: QuestionContext, q: ChoiceQuestion): Rendered {
       q.layout === 'scatter' ? null : h('span', { class: 'tick', 'aria-hidden': 'true' }),
     ));
   });
-  const cls = { list: 'list', scatter: 'scatter', stack: 'list stack' }[q.layout];
+  // A stack of phrases rather than single words is set smaller, so all of it fits under the question.
+  const long = q.layout === 'stack' && q.options.some((o) => o.label.length > 18);
+  const cls = { list: 'list', scatter: 'scatter', stack: 'list stack' }[q.layout] + (long ? ' is-long' : '');
   return { el: group(cls, items), radios };
 }
 
@@ -89,6 +92,27 @@ function hoverable(ctx: QuestionContext, i: number, el: HTMLElement): HTMLElemen
 // ── Visual choices ───────────────────────────────────────────────────────
 
 const SCENES: Record<string, string> = {
+  day: `<svg class="place__art" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="sc-day" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9bfcc"/><stop offset="1" stop-color="#efe8da"/></linearGradient></defs>
+    <rect width="200" height="300" fill="url(#sc-day)"/><circle cx="150" cy="52" r="17" fill="#fff6e0" opacity=".95"/>
+    <g fill="#b9ab96"><rect x="-4" y="90" width="50" height="220"/><rect x="50" y="40" width="40" height="270"/><rect x="94" y="120" width="38" height="190"/><rect x="136" y="80" width="34" height="230"/><rect x="174" y="140" width="40" height="170"/></g>
+    <g fill="#8e816e" opacity=".55"><rect x="30" y="90" width="16" height="220"/><rect x="78" y="40" width="12" height="270"/><rect x="120" y="120" width="12" height="190"/><rect x="160" y="80" width="10" height="230"/></g>
+    <g fill="#e3ecf0" opacity=".75"><rect x="6" y="106" width="6" height="9"/><rect x="18" y="106" width="6" height="9"/><rect x="6" y="140" width="6" height="9"/><rect x="18" y="174" width="6" height="9"/><rect x="56" y="58" width="6" height="9"/><rect x="68" y="58" width="6" height="9"/><rect x="56" y="96" width="6" height="9"/><rect x="68" y="134" width="6" height="9"/><rect x="100" y="138" width="6" height="9"/><rect x="112" y="172" width="6" height="9"/><rect x="142" y="98" width="6" height="9"/><rect x="142" y="136" width="6" height="9"/><rect x="180" y="158" width="6" height="9"/><rect x="190" y="196" width="6" height="9"/></g>
+    <rect y="262" width="200" height="38" fill="#9a8f80"/><line x1="0" y1="262" x2="200" y2="262" stroke="#f6efe2" stroke-opacity=".5"/></svg>`,
+  office: `<svg class="place__art" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="sc-pane" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d7e3e8"/><stop offset="1" stop-color="#f4efe4"/></linearGradient><linearGradient id="sc-spill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4efe4" stop-opacity=".28"/><stop offset="1" stop-color="#f4efe4" stop-opacity="0"/></linearGradient></defs>
+    <rect width="200" height="300" fill="#3a3631"/><rect x="34" y="34" width="132" height="168" fill="url(#sc-pane)"/>
+    <g fill="#3a3631"><rect x="97" y="34" width="6" height="168"/><rect x="34" y="116" width="132" height="5"/></g>
+    <polygon points="34,202 166,202 200,300 0,300" fill="url(#sc-spill)"/>
+    <rect y="232" width="200" height="7" fill="#26231f"/><rect x="18" y="239" width="5" height="61" fill="#26231f"/><rect x="177" y="239" width="5" height="61" fill="#26231f"/>
+    <rect x="112" y="219" width="50" height="13" rx="1.5" fill="#1b1916"/><rect x="40" y="214" width="12" height="18" rx="2" fill="#e8e0d0" opacity=".8"/></svg>`,
+  anywhere: `<svg class="place__art" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="sc-span" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f1b98e"/><stop offset=".42" stop-color="#c3d4dc"/><stop offset=".72" stop-color="#6c5c78"/><stop offset="1" stop-color="#141a33"/></linearGradient><linearGradient id="sc-land" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4a3a2e"/><stop offset="1" stop-color="#0c0e17"/></linearGradient></defs>
+    <rect width="200" height="300" fill="url(#sc-span)"/><circle cx="36" cy="128" r="13" fill="#fff1d6" opacity=".92"/>
+    <path d="M168 60 A10 10 0 1 0 168 80 A6 10 0 1 1 168 60 Z" fill="#ece8dc"/>
+    <g fill="#ece8dc"><circle cx="186" cy="40" r=".9"/><circle cx="150" cy="34" r=".7"/><circle cx="192" cy="96" r=".8"/><circle cx="140" cy="88" r=".6"/></g>
+    <path d="M0 206 Q50 188 100 200 T200 194 V300 H0 Z" fill="url(#sc-land)"/>
+    <path d="M104 300 C98 268 116 244 106 206" stroke="#ece5d8" stroke-opacity=".4" stroke-width="2" fill="none"/></svg>`,
   city: `<svg class="place__art" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><radialGradient id="sc-glow" cx="50%" cy="100%" r="70%"><stop offset="0" stop-color="#e58a3a" stop-opacity=".55"/><stop offset="1" stop-color="#e58a3a" stop-opacity="0"/></radialGradient></defs>
     <rect width="200" height="300" fill="#0e1015"/><rect width="200" height="300" fill="url(#sc-glow)"/>
@@ -111,6 +135,14 @@ const SCENES: Record<string, string> = {
     <g fill="#ece5d8" opacity=".7"><polygon points="99.5,160 100.5,160 101,170 99,170"/><polygon points="99,184 101,184 102,202 98,202"/><polygon points="98,226 102,226 104,258 96,258"/><polygon points="97,282 103,282 105,300 95,300"/></g></svg>`,
 };
 
+/** A palette chip's colour: one swatch, or several as equal bands. */
+function chipFill(o: Option): string {
+  const c = o.swatches;
+  if (!c?.length) return o.swatch ?? 'transparent';
+  const w = 100 / c.length;
+  return `linear-gradient(90deg, ${c.map((x, i) => `${x} ${(i * w).toFixed(2)}% ${((i + 1) * w).toFixed(2)}%`).join(', ')})`;
+}
+
 function visual(ctx: QuestionContext, q: VisualQuestion): Rendered {
   const radios: HTMLInputElement[] = [];
   let sun: HTMLElement | null = null;
@@ -129,15 +161,15 @@ function visual(ctx: QuestionContext, q: VisualQuestion): Rendered {
     function card(): HTMLElement {
     switch (q.kind) {
       case 'visual':
-        return h('label', attrs, input, h('span', { class: 'place__img', 'aria-hidden': 'true' }, trusted(SCENES[o.id] ?? ''), badge()), caption(label));
+        return h('label', attrs, input, h('span', { class: 'place__img', 'aria-hidden': 'true' }, trusted(SCENES[o.art ?? o.id] ?? ''), badge()), caption(label));
       case 'material':
-        return h('label', attrs, input, h('span', { class: `swatch swatch--${o.id}`, 'aria-hidden': 'true' }, badge()), caption(label));
+        return h('label', attrs, input, h('span', { class: `swatch swatch--${o.art ?? o.id}`, 'aria-hidden': 'true' }, badge()), caption(label));
       case 'hour':
         return h(
           'label',
           attrs,
           input,
-          h('span', { class: `sky sky--${o.id}`, 'aria-hidden': 'true' }, badge()),
+          h('span', { class: `sky sky--${o.art ?? o.id}`, 'aria-hidden': 'true' }, badge()),
           caption(h('span', { class: 'opt__text' }, label, h('span', { class: 'opt__sub' }, o.sub ?? ''))),
         );
       case 'palette':
@@ -148,8 +180,8 @@ function visual(ctx: QuestionContext, q: VisualQuestion): Rendered {
           h(
             'span',
             { class: 'chip', 'aria-hidden': 'true' },
-            h('span', { class: 'chip__color', style: `background:${o.swatch}` }),
-            h('span', { class: 'opt__code' }, (o.swatch ?? '').toUpperCase()),
+            h('span', { class: 'chip__color', style: `background:${chipFill(o)}` }),
+            h('span', { class: 'opt__code' }, o.swatches ? EDITION.copy.tones(o.swatches.length) : (o.swatch ?? '').toUpperCase()),
             badge(),
           ),
           caption(label),
@@ -175,7 +207,8 @@ function visual(ctx: QuestionContext, q: VisualQuestion): Rendered {
     sun.style.left = `${u * 100}%`;
     sun.style.top = `${Math.max(8, y)}%`;
     sun.classList.add('is-set');
-    sun.classList.toggle('is-moon', id === 'night' || id === 'late');
+    const art = q.options[i].art ?? q.options[i].id;
+    sun.classList.toggle('is-moon', art === 'night' || art === 'late');
   };
   place(ctx.value);
   radios.forEach((r) => r.addEventListener('change', () => place(r.value)));
@@ -187,6 +220,14 @@ function visual(ctx: QuestionContext, q: VisualQuestion): Rendered {
 function range(ctx: QuestionContext, q: RangeQuestion): Rendered {
   const initial = typeof ctx.value === 'number' ? ctx.value : 50;
   const word = h('p', { class: 'range__word', 'aria-hidden': 'true' });
+  // An unseen copy at full size, without the transition, measures the word as it will end up;
+  // a long phrase is then scaled down to its line instead of being cut off.
+  const probe = h('span', { class: 'range__probe', 'aria-hidden': 'true' });
+  const fit = (): void => {
+    const room = word.clientWidth;
+    const need = probe.getBoundingClientRect().width;
+    word.style.setProperty('--fit', room > 0 && need > room ? ((room / need) * 0.98).toFixed(3) : '1');
+  };
   const input = h('input', {
     type: 'range',
     min: 0,
@@ -199,18 +240,23 @@ function range(ctx: QuestionContext, q: RangeQuestion): Rendered {
   const paint = (v: number): void => {
     const b = rangeBand(v);
     word.textContent = q.words[b];
-    input.setAttribute('aria-valuetext', `${q.words[b]} (${v} of 100)`);
+    input.setAttribute('aria-valuetext', EDITION.copy.rangeValue(q.words[b], v));
     input.style.setProperty('--fill', `${v}%`);
     // The word itself carries the value: it widens, or it thickens.
-    if (q.feel === 'stretch') {
-      word.style.fontStretch = `${62 + (v / 100) * 63}%`;
-      word.style.fontWeight = '560';
-    } else {
-      word.style.fontWeight = String(Math.round(120 + (v / 100) * 780));
-      word.style.fontStretch = '100%';
+    for (const el of [word, probe]) {
+      if (q.feel === 'stretch') {
+        el.style.fontStretch = `${62 + (v / 100) * 63}%`;
+        el.style.fontWeight = '560';
+      } else {
+        el.style.fontWeight = String(Math.round(120 + (v / 100) * 780));
+        el.style.fontStretch = '100%';
+      }
     }
+    probe.textContent = q.words[b];
+    fit();
   };
   paint(initial);
+  new ResizeObserver(fit).observe(word);
   input.addEventListener('input', () => {
     const v = Number(input.value);
     paint(v);
@@ -222,6 +268,7 @@ function range(ctx: QuestionContext, q: RangeQuestion): Rendered {
     'div',
     { class: 'range', 'data-enter': true, style: '--i:3' },
     word,
+    h('span', { class: 'range__measure', 'aria-hidden': 'true' }, probe),
     h('div', { class: 'range__track' }, ticks, input),
     h('div', { class: 'range__ends', 'aria-hidden': 'true' }, h('span', null, q.minLabel), h('span', null, q.maxLabel)),
   );
@@ -290,7 +337,7 @@ function text(ctx: QuestionContext, q: TextQuestion): Rendered {
     { class: 'write', 'data-enter': true, style: '--i:3' },
     field,
     h('div', { class: 'write__meta' },
-      h('span', null, q.multiline ? 'Enter to continue · Shift + Enter for a new line' : 'Enter to continue'),
+      h('span', null, q.multiline ? EDITION.copy.enterNewLine : EDITION.copy.enterToContinue),
       count),
     trace,
   );

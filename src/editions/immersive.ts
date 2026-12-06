@@ -1,53 +1,60 @@
 /**
- * Edition 2: IMMERSIVE, "The survey of a fashion brand that doesn't exist
- * yet." Fifteen questions a new sneaker brand would ask before drawing its
- * first collection, over the same track as StickySound:
+ * Edition 2: IMMERSIVE, in French. A demo for Elsewhere, a fashion brand
+ * preparing its Summer 2027 collection: fifteen questions it would ask
+ * its customers, over the same track as StickySound.
  *
- *   Part I    who wears them: what sneakers are to you, where they live,
- *             the shape you reach for, comfort against looks;
- *   Part II   the product: the upper, what fails a few months in, the pair
- *             you wore to death;
- *   Part III  the collection: when they work hardest, colourway, how loud,
- *             what earns a new brand trust, what's missing, price, the pair
- *             you can't find, and one direction for the first drop.
+ *   Part I    the piece: what's hard to find, where it's worn, what sets
+ *             the tone, lightness against allure;
+ *   Part II   the making: the fabric, what makes people give up on a
+ *             summer piece, the piece worn most last summer;
+ *   Part III  the collection: when an outfit has to work, palette, how
+ *             much colour, what would make people choose Elsewhere, the
+ *             piece to imagine, budget, the ideal summer day, and one
+ *             direction for Summer 2027.
  *
- * Same question types as the first edition, so the same art (places, sky,
- * swatches) carries the new questions.
+ * The track's two build-ups (before questions 5 and 8) carry the two
+ * interludes. Same question types as the first edition; options point at
+ * their art with `art`.
  */
 import type { Question } from '../data/questions';
 import type { Answers, AnswerValue } from '../state/store';
-import { COLOR, DEFAULT_SCENE, HOUR, MATERIAL, MATERIAL_TINT, PLACE, hex, mix, type RGB, type SceneParams } from '../visual/params';
+import { DEFAULT_SCENE, HOUR, PLACE, hex, mix, type RGB, type SceneParams } from '../visual/params';
+import { FR } from './copy';
 import type { Brand, Edition } from './types';
+
+/** French punctuation: a narrow no-break space before ? ! ; and a no-break space before €,
+ *  and a word joiner after each hyphen so qu’est-ce or aimeriez-vous never splits across lines. */
+const fr = (s: string): string => s.replace(/ ([?!;])/g, ' $1').replace(/ €/g, ' €').replace(/-/g, '-\u2060');
 
 const brand: Brand = {
   name: 'IMMERSIVE',
-  line: 'The survey of a fashion brand that doesn’t exist yet.',
-  campaign: 'Collection Nº 00',
-  season: 'Fifteen questions on sneakers',
+  line: 'Une immersion sonore en quinze questions.',
+  campaign: 'Démo Elsewhere',
+  season: 'Été 2027',
   catalogPrefix: 'IM',
   track: '01-f-minor',
   meta: {
-    title: 'IMMERSIVE — The survey of a fashion brand that doesn’t exist yet.',
+    title: 'IMMERSIVE — Démo Elsewhere · Été 2027',
     description:
-      'A sneaker brand that doesn’t exist yet asks fifteen questions, each over its own part of an original bass-house track. Answer all fifteen and the track is yours to keep.',
+      'Elsewhere prépare sa collection Été 2027 et aimerait imaginer la suite avec vous : quelques questions au fil d’une immersion sonore originale.',
   },
   invitation: {
-    lead: 'We haven’t made a single pair yet.',
-    follow: 'Start with what you wear.',
+    lead: 'L’Été 2027 d’Elsewhere',
+    follow: 's’imagine avec vous.',
     body:
-      'IMMERSIVE is a sneaker brand that doesn’t exist yet. These are the fifteen questions it would ask before drawing its first shoe: what you wear, what wears out, what you still can’t find. Each one plays over its own part of an original bass-house track. Answer all fifteen and the whole track is yours to keep.',
+      'Elsewhere prépare sa collection Été 2027 et aimerait imaginer la suite avec vous. En partenariat avec un studio de musique, la marque vous propose de répondre à quelques questions au fil d’une immersion sonore. Mettez votre casque et laissez-vous guider.',
   },
-  privacy: 'Nothing you write leaves this page.',
-  handle: '@immersive',
+  privacy: 'Rien de ce que vous écrivez ne quitte cette page.',
+  handle: '@elsewhere',
   usage: {
-    listen: 'Listen as much as you like, every day. It’s yours to keep.',
-    post: 'Use it on social media, as long as you tag {handle} in the post.',
-    other: 'Anything else (streaming services, ads, resale) isn’t included.',
+    listen: 'Écoutez-le autant que vous voulez, tous les jours. Il est à vous.',
+    post: 'Utilisez-le sur les réseaux sociaux, à condition d’identifier {handle} dans la publication.',
+    other: 'Tout autre usage (plateformes de streaming, publicité, revente) n’est pas inclus.',
   },
   reveal: {
-    kicker: 'Your track',
-    subtitle: 'Named after the pair you described',
-    line: 'Fifteen answers about what you wear, and the track that played under them. Here it is, whole — and it’s yours to keep.',
+    kicker: 'Votre morceau est prêt',
+    subtitle: 'Téléchargez en MP3 la musique qui a accompagné vos réponses.',
+    line: 'Quinze réponses pour imaginer l’Été 2027, et la musique qui les a accompagnées. La voici en entier : elle est à vous.',
   },
   colors: {
     ink: '#0c0b0a',
@@ -56,261 +63,290 @@ const brand: Brand = {
   },
 };
 
-const SLIDE = 'Drag, or use the arrow keys. It plays as it moves.';
+const SLIDE = 'Faites glisser, ou utilisez les flèches. Le son suit le curseur.';
 
 const QUESTIONS: Question[] = [
-  // ── Part I: who wears them ────────────────────────────────────────────
+  // ── Partie I : la pièce ───────────────────────────────────────────────
   {
-    id: 'role',
+    id: 'piece',
     kind: 'choice',
     layout: 'list',
-    prompt: 'What are sneakers *to you?*',
+    prompt: fr('Pour l’été prochain, quelle pièce aimeriez-vous *trouver plus facilement ?*'),
     required: true,
     options: [
-      { id: 'tool', label: 'Shoes that just have to work' },
-      { id: 'finish', label: 'The piece that finishes the fit' },
-      { id: 'collect', label: 'Something I collect' },
-      { id: 'sport', label: 'Kit for training and sport' },
-      { id: 'voice', label: 'How I say who I am' },
+      { id: 'robe', label: 'Une robe facile à porter' },
+      { id: 'chemise', label: 'Une chemise légère' },
+      { id: 'bas', label: 'Un pantalon ou un short bien coupé' },
+      { id: 'superposer', label: 'Une pièce à superposer' },
+      { id: 'ensemble', label: 'Un ensemble déjà composé' },
+      { id: 'accessoire', label: 'Un accessoire qui change tout' },
     ],
   },
   {
-    id: 'terrain',
+    id: 'lieu',
     kind: 'visual',
-    prompt: 'Where do your sneakers *spend their life?*',
+    prompt: fr('Où porteriez-vous *le plus cette pièce ?*'),
     required: true,
     options: [
-      { id: 'city', label: 'City streets, day and night' },
-      { id: 'coast', label: 'Weekends, outdoors' },
-      { id: 'room', label: 'Indoors: desk, studio, home' },
-      { id: 'road', label: 'On the move, always' },
+      { id: 'ville', label: 'En ville, au quotidien', art: 'day' },
+      { id: 'travail', label: 'Au travail', art: 'office' },
+      { id: 'vacances', label: 'En vacances', art: 'coast' },
+      { id: 'soir', label: 'Pour sortir le soir', art: 'city' },
+      { id: 'partout', label: 'Un peu partout, du matin au soir', art: 'anywhere' },
     ],
   },
   {
-    id: 'silhouette',
+    id: 'ton',
     kind: 'choice',
     layout: 'scatter',
-    prompt: 'Which shape do you *reach for first?*',
+    prompt: fr('Dans une tenue d’été, *quelle pièce donne le ton ?*'),
     required: true,
     options: [
-      { id: 'court', label: 'Low-top' },
-      { id: 'runner', label: 'Runner' },
-      { id: 'high', label: 'High-top' },
-      { id: 'trail', label: 'Chunky trail' },
-      { id: 'slip', label: 'Slip-on' },
+      { id: 'chemise', label: 'Une belle chemise' },
+      { id: 'robe', label: 'Une robe ou une combinaison' },
+      { id: 'ample', label: 'Un pantalon ample' },
+      { id: 'forte', label: 'Une pièce forte' },
+      { id: 'accessoire', label: 'Un accessoire bien choisi' },
     ],
   },
   {
-    id: 'comfort',
+    id: 'priorite',
     kind: 'range',
     feel: 'stretch',
-    prompt: 'Comfort or looks: *where do you land?*',
+    prompt: fr('Pour une pièce d’été, *qu’est-ce qui compte le plus ?*'),
     required: true,
     hint: SLIDE,
-    minLabel: 'Comfort first',
-    maxLabel: 'Looks first',
-    words: ['Comfort first', 'Mostly comfort', 'Both, equally', 'Mostly looks', 'Looks first'],
+    minLabel: 'La légèreté',
+    maxLabel: 'L’allure',
+    words: ['La légèreté', 'Plutôt la légèreté', 'Autant l’une que l’autre', 'Plutôt l’allure', 'L’allure'],
   },
 
-  // ── Part II: the product ──────────────────────────────────────────────
+  // ── Partie II : la fabrication ────────────────────────────────────────
   {
-    id: 'upper',
+    id: 'matiere',
     kind: 'material',
-    prompt: 'Pick an upper *by touch.*',
+    prompt: fr('Quelle matière *vous attire pour l’été ?*'),
     required: true,
     options: [
-      { id: 'leather', label: 'Full-grain leather' },
-      { id: 'suede', label: 'Suede' },
-      { id: 'mesh', label: 'Knit or mesh' },
-      { id: 'canvas', label: 'Canvas' },
-      { id: 'metallic', label: 'Metallic' },
+      { id: 'lin', label: 'Lin', art: 'linen' },
+      { id: 'coton', label: 'Coton léger', art: 'cotton' },
+      { id: 'popeline', label: 'Popeline', art: 'poplin' },
+      { id: 'ajouree', label: 'Maille ajourée', art: 'pointelle' },
+      { id: 'satinee', label: 'Matière fluide et satinée', art: 'satin' },
+      { id: 'technique', label: 'Une matière technique et respirante', art: 'technical' },
     ],
   },
   {
-    id: 'letdown',
+    id: 'renoncer',
     kind: 'choice',
     layout: 'list',
-    prompt: 'What lets you down *a few months in?*',
+    prompt: fr('Qu’est-ce qui vous fait le plus *renoncer à une pièce d’été ?*'),
     required: true,
     options: [
-      { id: 'comfort', label: 'They stop being comfortable' },
-      { id: 'sole', label: 'The sole wears down or yellows' },
-      { id: 'upper', label: 'The upper creases and scuffs' },
-      { id: 'fit', label: 'The fit was never quite right' },
-      { id: 'same', label: 'Everyone has the same pair' },
+      { id: 'chaud', label: 'La matière tient trop chaud' },
+      { id: 'coupe', label: 'La coupe ne me va pas' },
+      { id: 'froisse', label: 'Elle se froisse trop facilement' },
+      { id: 'associer', label: 'Je ne sais pas avec quoi la porter' },
+      { id: 'occasion', label: 'Elle ne convient qu’à une seule occasion' },
+      { id: 'prix', label: 'Son prix ne me semble pas justifié' },
     ],
   },
   {
-    id: 'worn',
+    id: 'portee',
     kind: 'text',
-    prompt: 'Which pair did you wear *until it fell apart,* and why?',
+    prompt: fr('Quelle pièce avez-vous *le plus portée l’été dernier,* et pourquoi ?'),
     required: false,
-    hint: 'Every letter plays a note in F minor. Type, and listen.',
+    hint: 'Chaque lettre joue une note en fa mineur. Écrivez, et écoutez.',
     multiline: true,
     maxLength: 140,
-    placeholder: 'The white low-tops I wore every day for two years, because…',
+    placeholder: 'La chemise en lin que je pouvais porter ouverte ou fermée…',
   },
 
-  // ── Part III: the collection ──────────────────────────────────────────
+  // ── Partie III : la collection ────────────────────────────────────────
   {
-    id: 'occasion',
+    id: 'moment',
     kind: 'hour',
-    prompt: 'When do your sneakers *work hardest?*',
+    prompt: fr('À quel moment avez-vous le plus besoin *d’une tenue qui fonctionne ?*'),
     required: true,
     options: [
-      { id: 'dawn', label: 'First-light run', sub: '5 a.m.' },
-      { id: 'morning', label: 'The commute', sub: '9 a.m.' },
-      { id: 'noon', label: 'Desk to lunch', sub: '12 p.m.' },
-      { id: 'golden', label: 'After work', sub: '7 p.m.' },
-      { id: 'night', label: 'Out tonight', sub: '11 p.m.' },
-      { id: 'late', label: 'Last one standing', sub: '3 a.m.' },
+      { id: 'matin', label: 'Le matin, avant de partir', art: 'dawn' },
+      { id: 'travail', label: 'Pendant une journée de travail', art: 'morning' },
+      { id: 'dejeuner', label: 'Pour un déjeuner ou une sortie en journée', art: 'noon' },
+      { id: 'voyage', label: 'En voyage', art: 'travel' },
+      { id: 'soiree', label: 'Pour une soirée d’été', art: 'golden' },
+      { id: 'journee', label: 'Du matin jusqu’au soir', art: 'allday' },
     ],
   },
   {
-    id: 'colorway',
+    id: 'palette',
     kind: 'palette',
-    prompt: 'Which colourway would you *wear on repeat?*',
+    prompt: fr('Quelle palette *vous ressemble* pour l’Été 2027 ?'),
     required: true,
     options: [
-      { id: 'white', label: 'Triple white', swatch: '#efece4' },
-      { id: 'black', label: 'Triple black', swatch: '#17171a' },
-      { id: 'bonegum', label: 'Bone and gum', swatch: '#d9ccb2' },
-      { id: 'earth', label: 'Earth tones', swatch: '#6b5b3e' },
-      { id: 'grey', label: 'Cool grey', swatch: '#8b8e92' },
-      { id: 'pop', label: 'One loud colour', swatch: '#f0562e' },
+      { id: 'ecru', label: 'Blanc, écru et sable', swatches: ['#f4f1ea', '#e4d9c4', '#cbb28c'] },
+      { id: 'terre', label: 'Tons naturels et terreux', swatches: ['#b5825a', '#7b5a3e', '#a39a72'] },
+      { id: 'pastel', label: 'Pastels doux', swatches: ['#efcfcd', '#cfe1d5', '#f2e4b9'] },
+      { id: 'frais', label: 'Bleu et tons frais', swatches: ['#2f5b88', '#8fb2cf', '#d5e6e6'] },
+      { id: 'franc', label: 'Couleurs franches', swatches: ['#d6402b', '#f0b52e', '#2a62b6'] },
+      { id: 'accent', label: 'Une base neutre avec une couleur forte', swatches: ['#ebe4d6', '#cfc5b3', '#e2552f'] },
     ],
   },
   {
-    id: 'volume',
+    id: 'couleur',
     kind: 'range',
-    prompt: 'How *loud* should a sneaker be?',
+    prompt: fr('Quelle place *la couleur* devrait-elle prendre dans la collection ?'),
     required: true,
     hint: SLIDE,
-    minLabel: 'Stealth',
-    maxLabel: 'Head-turner',
-    words: ['Stealth', 'Subtle', 'Balanced', 'Statement', 'Head-turner'],
+    minLabel: 'Des tons faciles à associer',
+    maxLabel: 'Des couleurs qui attirent le regard',
+    words: ['Des tons faciles à associer', 'Plutôt discrète', 'Équilibrée', 'Plutôt affirmée', 'Des couleurs qui attirent le regard'],
   },
   {
-    id: 'trust',
+    id: 'choisir',
     kind: 'choice',
     layout: 'list',
-    prompt: 'What would make you trust *a brand you’ve never heard of?*',
+    prompt: fr('Qu’est-ce qui vous ferait choisir *une pièce d’été Elsewhere ?*'),
     required: true,
     options: [
-      { id: 'feel', label: 'Quality I can feel in my hands' },
-      { id: 'seen', label: 'Seeing people I rate wear it' },
-      { id: 'made', label: 'Knowing how and where it’s made' },
-      { id: 'value', label: 'A price that matches the quality' },
-      { id: 'design', label: 'A design nobody else is doing' },
+      { id: 'coupe', label: 'Une coupe qui tombe parfaitement' },
+      { id: 'peau', label: 'Une matière agréable sur la peau' },
+      { id: 'facons', label: 'La possibilité de la porter de plusieurs façons' },
+      { id: 'detail', label: 'Un détail ou une finition singulière' },
+      { id: 'origine', label: 'Une fabrication dont je connais l’origine' },
+      { id: 'prix', label: 'Un prix cohérent avec sa qualité' },
     ],
   },
   {
-    id: 'missing',
+    id: 'imaginer',
     kind: 'text',
-    prompt: 'What’s *missing from your rotation* right now?',
+    prompt: fr('Quelle pièce aimeriez-vous *qu’Elsewhere imagine* pour l’été prochain ?'),
     required: false,
-    hint: 'A few words is plenty. Every letter plays a note in the key.',
+    hint: 'Quelques mots suffisent. Chaque lettre joue une note.',
     multiline: false,
     maxLength: 80,
-    placeholder: 'A black runner I can wear to the office…',
+    placeholder: 'Un pantalon léger, élégant avec des sandales et confortable en voyage…',
   },
   {
-    id: 'price',
+    id: 'budget',
     kind: 'choice',
     layout: 'list',
-    prompt: 'What would you pay *for a pair you love?*',
+    prompt: fr('Quel budget vous semblerait juste pour une pièce *que vous porterez tout l’été ?*'),
     required: true,
     options: [
-      { id: 'under100', label: 'Under €100' },
-      { id: 'to150', label: '€100 to €150' },
-      { id: 'to200', label: '€150 to €200' },
-      { id: 'to300', label: '€200 to €300' },
-      { id: 'over300', label: 'Over €300' },
+      { id: 'moins75', label: fr('Moins de 75 €') },
+      { id: 'a150', label: fr('De 75 à 150 €') },
+      { id: 'a250', label: fr('De 150 à 250 €') },
+      { id: 'a400', label: fr('De 250 à 400 €') },
+      { id: 'plus400', label: fr('Plus de 400 €') },
     ],
   },
   {
-    id: 'dream',
+    id: 'tenue',
     kind: 'text',
-    prompt: 'Describe the pair *you can’t find anywhere.*',
+    prompt: fr('Imaginez *votre tenue idéale* pour une longue journée d’été. Quelles pièces la composent ?'),
     required: false,
-    hint: 'It stays between you and this page.',
+    hint: 'Cela reste entre vous et cette page.',
     multiline: true,
     maxLength: 140,
-    placeholder: 'A suede runner on a thin gum sole, in a green that…',
+    placeholder: 'Une robe légère, une veste facile à glisser dans un sac et des chaussures confortables…',
   },
   {
     id: 'direction',
     kind: 'choice',
     layout: 'stack',
-    prompt: 'Give our first collection *one direction.*',
+    prompt: fr('Si Elsewhere devait retenir une seule direction pour l’Été 2027, *laquelle choisiriez-vous ?*'),
     required: true,
     options: [
-      { id: 'archive', label: 'Back to the archive' },
-      { id: 'quiet', label: 'Quiet and minimal' },
-      { id: 'technical', label: 'Technical and chunky' },
-      { id: 'craft', label: 'Craft first' },
-      { id: 'unseen', label: 'Something nobody’s seen' },
+      { id: 'essentiels', label: 'Des essentiels bien coupés, à porter souvent' },
+      { id: 'elegance', label: 'Une élégance facile, du jour au soir' },
+      { id: 'naturel', label: 'Des matières naturelles et légères' },
+      { id: 'audace', label: 'Des couleurs et des imprimés plus audacieux' },
+      { id: 'inattendu', label: 'Des pièces inattendues, qu’on ne voit pas partout' },
     ],
   },
 ];
 
-// ── The track's name: the pair you described ────────────────────────────
+/** What the orb says in the track's two build-ups. */
+const INTERLUDES = [
+  { title: 'Interlude musical', text: 'La première partie du morceau est en place. La suite se construit avec vos réponses.' },
+  { title: 'Interlude musical', text: 'Une nouvelle ligne rejoint le morceau. Vous approchez de la dernière partie.' },
+];
 
-const SHAPE: Record<string, string> = {
-  court: 'Court', runner: 'Runner', high: 'High-Top', trail: 'Trail', slip: 'Slip-On',
+// ── The track's name: the summer you described ──────────────────────────
+
+const PIECE: Record<string, string> = {
+  robe: 'Robe', chemise: 'Chemise', bas: 'Pantalon', superposer: 'Surchemise', ensemble: 'Ensemble', accessoire: 'Foulard',
 };
-const COLORWAY: Record<string, string> = {
-  white: 'Triple White', black: 'Triple Black', bonegum: 'Bone & Gum', earth: 'Earth', grey: 'Cool Grey', pop: 'Signal',
+const FABRIC: Record<string, string> = {
+  lin: 'lin', coton: 'coton léger', popeline: 'popeline', ajouree: 'maille ajourée', satinee: 'satin', technique: 'toile technique',
 };
-const UPPER: Record<string, string> = {
-  leather: 'Leather', suede: 'Suede', mesh: 'Knit', canvas: 'Canvas', metallic: 'Chrome',
+const PALETTE: Record<string, string> = {
+  ecru: 'sable', terre: 'terre cuite', pastel: 'pastel', frais: 'bleu', franc: 'couleur vive', accent: 'contraste',
 };
-const HOUR_NAME: Record<string, string> = {
-  dawn: 'First Light', morning: 'Commute', noon: 'Midday', golden: 'After Work', night: 'After Dark', late: '3 A.M.',
+const MOMENT: Record<string, string> = {
+  matin: 'Matin', travail: 'Journée', dejeuner: 'Midi', voyage: 'Voyage', soiree: 'Soir d’été', journee: 'Du matin au soir',
 };
 const PLACE_NAME: Record<string, string[]> = {
-  city: ['Crosswalk', 'Overpass', 'Sodium'],
-  coast: ['Tideline', 'Salt', 'Boardwalk'],
-  room: ['Studio', 'Low Light', 'Back Room'],
-  road: ['Transit', 'Mile Marker', 'Departures'],
+  ville: ['Boulevard', 'Terrasse', 'Rue claire'],
+  travail: ['Atelier', 'Bureau', 'Fenêtre ouverte'],
+  vacances: ['Bord de mer', 'Sel', 'Riviera'],
+  soir: ['Dernier verre', 'Nuit tiède', 'Toit-terrasse'],
+  partout: ['Aller-retour', 'Itinéraire', 'Longue journée'],
 };
 
 const str = (v: AnswerValue | undefined, fallback: string): string => (typeof v === 'string' && v ? v : fallback);
 
 function title(a: Answers, seed: number): string {
-  const shape = SHAPE[str(a.silhouette, 'runner')] ?? SHAPE.runner;
-  const color = COLORWAY[str(a.colorway, 'bonegum')] ?? COLORWAY.bonegum;
-  const upper = UPPER[str(a.upper, 'suede')] ?? UPPER.suede;
-  const hour = HOUR_NAME[str(a.occasion, 'golden')] ?? HOUR_NAME.golden;
-  const places = PLACE_NAME[str(a.terrain, 'city')] ?? PLACE_NAME.city;
+  const piece = PIECE[str(a.piece, 'chemise')] ?? PIECE.chemise;
+  const fabric = FABRIC[str(a.matiere, 'lin')] ?? FABRIC.lin;
+  const palette = PALETTE[str(a.palette, 'ecru')] ?? PALETTE.ecru;
+  const moment = MOMENT[str(a.moment, 'soiree')] ?? MOMENT.soiree;
+  const places = PLACE_NAME[str(a.lieu, 'ville')] ?? PLACE_NAME.ville;
   const place = places[seed % places.length];
-  const templates = [`${color} ${shape}`, `${hour} ${shape}`, `${upper} ${shape}, ${color}`, `${place} ${shape}`];
+  const templates = [`${piece} en ${fabric}`, `${moment} en ${fabric}`, `${place}, ${palette}`, `${moment}, ${palette}`];
   return templates[(seed >>> 3) % templates.length];
 }
 
-// ── The scene: the cloth takes the pair's materials and colour ──────────
+// ── The scene: the cloth takes the summer's fabric, light and colours ───
 
+const LIEU: Record<string, Partial<SceneParams> & { warm?: RGB }> = {
+  ville: { lx: 0.74, ly: 0.18, lz: 0.9, fold: 4.8, warm: hex('#fbe7c8') },
+  travail: { lx: 0.86, ly: 0.32, lz: 0.85, fold: 4.4, warm: hex('#eef2f2') },
+  vacances: PLACE.coast,
+  soir: PLACE.city,
+  partout: PLACE.road,
+};
 const FINISH: Record<string, Partial<SceneParams>> = {
-  leather: MATERIAL.leather,
-  suede: { sheen: 0.14, gloss: 8, sharp: 0.18, sheer: 0 },
-  mesh: { ...MATERIAL.sheer, sheer: 0.35 },
-  canvas: { sheen: 0.12, gloss: 8, sharp: 0.35, sheer: 0.04, fold: 3.6 },
-  metallic: MATERIAL.metal,
+  lin: { sheen: 0.12, gloss: 8, sharp: 0.45, sheer: 0.06, fold: 3.8 },
+  coton: { sheen: 0.1, gloss: 6, sharp: 0.2, sheer: 0.12 },
+  popeline: { sheen: 0.32, gloss: 18, sharp: 0.4, sheer: 0.08 },
+  ajouree: { sheen: 0.15, gloss: 10, sharp: 0.15, sheer: 0.4 },
+  satinee: { sheen: 1.0, gloss: 70, sharp: 0.08, sheer: 0.05, fold: 5 },
+  technique: { sheen: 0.45, gloss: 30, sharp: 0.35, sheer: 0.02 },
 };
 const FINISH_TINT: Record<string, RGB> = {
-  leather: MATERIAL_TINT.leather,
-  suede: hex('#8a6748'),
-  mesh: hex('#9a9ea4'),
-  canvas: hex('#b8ad98'),
-  metallic: MATERIAL_TINT.metal,
+  lin: hex('#cdbb98'),
+  coton: hex('#e6e0d4'),
+  popeline: hex('#d3dde6'),
+  ajouree: hex('#e8dfcf'),
+  satinee: hex('#d8c3a0'),
+  technique: hex('#7f8a86'),
 };
-const COLORWAY_TINT: Record<string, RGB> = {
-  white: hex('#d8d3c8'),
-  black: hex('#1d1d20'),
-  bonegum: COLOR.bone,
-  earth: hex('#5d5137'),
-  grey: COLOR.concrete,
-  pop: hex('#b8401f'),
+const MOMENT_LIGHT: Record<string, { light: RGB; dy: number; lz: number }> = {
+  matin: HOUR.dawn,
+  travail: HOUR.morning,
+  dejeuner: HOUR.noon,
+  voyage: { light: hex('#f6dcb8'), dy: 0, lz: 0.8 },
+  soiree: HOUR.golden,
+  journee: { light: hex('#fff0d8'), dy: -0.04, lz: 1 },
+};
+const PALETTE_TINT: Record<string, RGB> = {
+  ecru: hex('#d9cfbd'),
+  terre: hex('#8a6243'),
+  pastel: hex('#d9b9bd'),
+  frais: hex('#4f7395'),
+  franc: hex('#b8402c'),
+  accent: hex('#cfc5b3'),
 };
 
 function scene(a: Answers): SceneParams {
@@ -318,72 +354,89 @@ function scene(a: Answers): SceneParams {
   const s = (k: string): string => (typeof a[k] === 'string' ? (a[k] as string) : '');
   const n = (k: string): number | null => (typeof a[k] === 'number' ? (a[k] as number) / 100 : null);
 
-  // Where they live sets the light, as the places did in the first edition.
-  const place = PLACE[s('terrain')];
+  // Where it's worn sets the light.
+  const place = LIEU[s('lieu')];
   if (place) {
     const { warm, ...rest } = place;
     Object.assign(v, rest);
     if (warm) v.light = mix(v.light, warm, 0.45);
   }
-  // The shape: how the cloth falls.
-  switch (s('silhouette')) {
-    case 'runner':
-      v.fold *= 1.1;
-      v.speed *= 1.1;
-      break;
-    case 'high':
-      v.fold *= 0.88;
-      break;
-    case 'trail':
-      v.fold *= 0.85;
-      v.sharp += 0.15;
-      break;
-    case 'slip':
+  // The piece: how the cloth falls.
+  switch (s('piece')) {
+    case 'robe':
+      v.fold *= 1.12;
       v.sharp *= 0.7;
-      v.speed *= 0.85;
+      break;
+    case 'chemise':
+      v.sharp += 0.12;
+      break;
+    case 'bas':
+      v.fold *= 0.9;
+      break;
+    case 'superposer':
+      v.fold *= 1.18;
+      break;
+    case 'accessoire':
+      v.sheen *= 1.15;
       break;
   }
-  const comfort = n('comfort');
-  if (comfort !== null) v.speed = 0.08 + comfort * 0.26;
+  switch (s('ton')) {
+    case 'ample':
+      v.fold *= 0.88;
+      v.speed *= 0.85;
+      break;
+    case 'forte':
+      v.sheen *= 1.2;
+      break;
+  }
+  // Lightness drifts quicker and lets light through; allure is crisper.
+  const allure = n('priorite');
+  if (allure !== null) {
+    v.speed = 0.24 - allure * 0.14;
+    v.sheer = Math.max(v.sheer, (1 - allure) * 0.25);
+    v.sharp = Math.min(1, v.sharp + allure * 0.2);
+  }
 
-  const finish = FINISH[s('upper')];
+  const finish = FINISH[s('matiere')];
   if (finish) Object.assign(v, finish);
-  const ft = FINISH_TINT[s('upper')];
+  const ft = FINISH_TINT[s('matiere')];
   if (ft) v.tint = mix(v.tint, ft, 0.7);
 
-  const hour = HOUR[s('occasion')];
+  const hour = MOMENT_LIGHT[s('moment')];
   if (hour) {
     v.light = mix(v.light, hour.light, 0.75);
     v.ly = Math.min(0.95, Math.max(0.05, v.ly + hour.dy));
     v.lz = (v.lz + hour.lz) / 2;
   }
-  const color = COLORWAY_TINT[s('colorway')];
+  const color = PALETTE_TINT[s('palette')];
   if (color) v.tint = mix(v.tint, color, 0.78);
+  if (s('palette') === 'accent') v.light = mix(v.light, hex('#ff9b6e'), 0.3);
 
-  const volume = n('volume');
-  if (volume !== null) {
-    v.sharp = Math.min(1, v.sharp + volume * 0.5);
-    v.sheen *= 1 + volume * 0.3;
-    v.grain = 0.035 + volume * 0.06;
+  const loud = n('couleur');
+  if (loud !== null) {
+    v.sharp = Math.min(1, v.sharp + loud * 0.3);
+    v.sheen *= 1 + loud * 0.4;
+    v.grain = 0.035 + loud * 0.05;
   }
 
   switch (s('direction')) {
-    case 'archive':
-      v.light = mix(v.light, hex('#ffcf9e'), 0.25);
+    case 'essentiels':
+      v.speed *= 0.85;
+      v.sheen *= 0.9;
       break;
-    case 'quiet':
-      v.speed *= 0.75;
-      v.sheen *= 0.85;
-      break;
-    case 'technical':
+    case 'elegance':
       v.sheen *= 1.2;
+      v.light = mix(v.light, hex('#ffd9b0'), 0.2);
+      break;
+    case 'naturel':
+      v.tint = mix(v.tint, hex('#cdbb98'), 0.25);
+      v.sheen *= 0.8;
+      break;
+    case 'audace':
       v.sharp = Math.min(1, v.sharp + 0.15);
+      v.sheen *= 1.25;
       break;
-    case 'craft':
-      v.fold *= 1.12;
-      v.lz *= 0.85;
-      break;
-    case 'unseen':
+    case 'inattendu':
       v.sheer = Math.max(v.sheer, 0.35);
       v.lz *= 1.2;
       v.sharp *= 0.6;
@@ -392,4 +445,13 @@ function scene(a: Answers): SceneParams {
   return v;
 }
 
-export const IMMERSIVE: Edition = { id: 'immersive', brand, questions: QUESTIONS, title, scene, orb: true };
+export const IMMERSIVE: Edition = {
+  id: 'immersive',
+  brand,
+  questions: QUESTIONS,
+  title,
+  scene,
+  copy: FR,
+  orb: true,
+  interludes: INTERLUDES,
+};

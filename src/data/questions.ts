@@ -16,6 +16,10 @@ export interface Option {
   sub?: string;
   /** Colour swatch for palette questions. */
   swatch?: string;
+  /** Several colours (a palette), shown as bands; overrides `swatch`. */
+  swatches?: string[];
+  /** Which picture, swatch or sky to show, when it isn't named by `id`. */
+  art?: string;
 }
 
 interface Base {

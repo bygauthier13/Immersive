@@ -7,6 +7,7 @@ import type { Question } from '../data/questions';
 import type { Answers, AnswerValue } from '../state/store';
 import { COLOR as SCENE_COLOR, DEFAULT_SCENE, HOUR, MATERIAL as SCENE_MATERIAL, MATERIAL_TINT, PLACE as SCENE_PLACE, hex, mix, type SceneParams } from '../visual/params';
 import type { Brand, Edition } from './types';
+import { EN } from './copy';
 
 const brand: Brand = {
   name: 'StickySound',
@@ -342,4 +343,4 @@ function scene(a: Answers): SceneParams {
   return v;
 }
 
-export const STICKYSOUND: Edition = { id: 'stickysound', brand, questions: QUESTIONS, title, scene };
+export const STICKYSOUND: Edition = { id: 'stickysound', brand, questions: QUESTIONS, title, scene, copy: EN };
