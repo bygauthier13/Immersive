@@ -70,7 +70,7 @@ function brandFor(house: House): Brand {
     catalogPrefix: 'BS',
     track: '01-f-minor',
     meta: {
-      title: 'immersive.nextgensurvey',
+      title: 'IMMERSIVE — BASS 130 · Fragrance launch concept 2027',
       description: `BASS 130, the fragrance that doesn’t exist yet. ${house.intro} Help build it: fifteen questions, one original track.`.replace('  ', ' '),
     },
     invitation: {
