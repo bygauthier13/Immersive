@@ -458,7 +458,11 @@ function scene(a: Answers): SceneParams {
   return v;
 }
 
-export function bass130(house: House): Edition {
+/**
+ * `samples` (the interface sounds, see bass130-sfx.ts) are passed in by
+ * src/edition.ts only: vite.config.ts reads this file too, and can't load audio.
+ */
+export function bass130(house: House, samples?: Edition['sfxSamples']): Edition {
   return {
     id: 'bass130',
     brand: brandFor(house),
@@ -467,6 +471,7 @@ export function bass130(house: House): Edition {
     scene,
     copy: EN,
     orb: true,
+    sfxSamples: samples,
     interludes: INTERLUDES,
   };
 }

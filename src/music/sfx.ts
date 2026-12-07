@@ -5,6 +5,10 @@
  * Every pitch comes from LADDER (F minor pentatonic plus the 9th), so no
  * gesture can play a wrong note. Notes are rate-limited and capped, and
  * nothing sounds while muted.
+ *
+ * An edition can bring its own one-shot samples: once they have loaded they
+ * replace the synth, each retuned to the note the gesture asks for, taking
+ * turns at random (never the same one twice running), all at one level.
  */
 import { LADDER, mtof } from './theory';
 import { typingNote } from './text';
@@ -13,8 +17,13 @@ import { typingNote } from './text';
 const OPTION = [65, 68, 70, 72, 75, 77];
 const SILENT = 0.0001;
 const MAX_VOICES = 8;
+/** Level of every sample note: the samples are matched in loudness offline. */
+const SAMPLE_LEVEL = 0.4;
+/** A sample note is faded out by then, so fast typing doesn't pile up. */
+const SAMPLE_TAIL = 0.9;
 
 type Grid = { origin: number; bar: number } | null;
+type Sample = { buf: AudioBuffer; root: number };
 
 export class Sfx {
   muted = false;
@@ -24,8 +33,13 @@ export class Sfx {
   private last = new Map<string, number>();
   private ends: number[] = [];
   private rung = -1;
+  private samples: Sample[] = [];
+  private lastSample = -1;
 
-  constructor(private readonly grid: () => Grid) {}
+  constructor(
+    private readonly grid: () => Grid,
+    private readonly sources: ReadonlyArray<{ url: string; root: number }> = [],
+  ) {}
 
   attach(ac: AudioContext, out: AudioNode): void {
     this.ac = ac;
@@ -44,12 +58,31 @@ export class Sfx {
     tone.frequency.value = 3200;
     this.send.connect(delay).connect(tone).connect(fb).connect(delay);
     tone.connect(out);
+    void this.load(ac);
+  }
+
+  /** Fetch and decode the edition's samples; until then (or if they fail) the synth plays. */
+  private async load(ac: AudioContext): Promise<void> {
+    const loaded = await Promise.all(
+      this.sources.map(async ({ url, root }): Promise<Sample | null> => {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return null;
+          return { buf: await ac.decodeAudioData(await res.arrayBuffer()), root };
+        } catch {
+          return null;
+        }
+      }),
+    );
+    this.samples = loaded.filter((x): x is Sample => x !== null);
   }
 
   /** Pointer over an option (mouse only) or keyboard focus. */
   hover(i: number): void {
     const t = this.slot('hover', 0.07);
-    if (t !== null) this.felt(t, OPTION[i % OPTION.length], 0.11, 0.1);
+    if (t === null) return;
+    if (this.samples.length) this.sample(t, OPTION[i % OPTION.length], 0.35);
+    else this.felt(t, OPTION[i % OPTION.length], 0.11, 0.1);
   }
 
   /** An option chosen: the same note, fuller, with its octave. */
@@ -57,6 +90,7 @@ export class Sfx {
     const t = this.slot('select', 0.06);
     if (t === null) return;
     const m = OPTION[i % OPTION.length];
+    if (this.samples.length) return this.sample(t, m, 0.8);
     this.bell(t, m + 12, 0.07, 0.5);
     this.felt(t, m, 0.2, 0.25);
   }
@@ -67,7 +101,9 @@ export class Sfx {
     if (rung === this.rung) return;
     this.rung = rung;
     const t = this.slot('slide', 0.045);
-    if (t !== null) this.felt(t, LADDER[rung], 0.14, 0.12);
+    if (t === null) return;
+    if (this.samples.length) this.sample(t, LADDER[rung], 0.35);
+    else this.felt(t, LADDER[rung], 0.14, 0.12);
   }
 
   resetSlide(): void {
@@ -80,6 +116,7 @@ export class Sfx {
     if (!note) return;
     const t = this.slot('key', 0.055);
     if (t === null) return;
+    if (this.samples.length) return this.sample(t, note.midi, 0.35);
     const v = note.velocity;
     if (note.timbre === 'bell') this.bell(t, note.midi, 0.1 * v, 0.6);
     else if (note.timbre === 'low') this.keys(t, note.midi, 0.2 * v);
@@ -92,12 +129,51 @@ export class Sfx {
     const t = this.slot('sent', 0.2);
     if (t === null) return;
     const step = this.grid() ? this.grid()!.bar / 16 : 0.115;
+    if (this.samples.length) {
+      this.sample(t, 72, 0.6);
+      this.sample(t + step, 77, 0.8);
+      return;
+    }
     this.felt(t, 72, 0.16, 0.08);
     this.felt(t + step, 77, 0.18, 0.2);
     this.bell(t + step, 89, 0.04, 0.4);
   }
 
   // ── Internals ──
+
+  /**
+   * One of the samples (any but the last one played) at `midi`. It keeps the
+   * note's name but takes the octave nearest its recording, so none is
+   * stretched by more than half an octave. Same level every time.
+   */
+  private sample(t: number, midi: number, wet: number): void {
+    const ac = this.ac!;
+    const n = this.samples.length;
+    let i = n > 1 ? Math.floor(Math.random() * (n - 1)) : 0;
+    if (n > 1 && i >= this.lastSample && this.lastSample >= 0) i++;
+    this.lastSample = i;
+    const s = this.samples[i];
+    let shift = midi - s.root;
+    shift -= 12 * Math.round(shift / 12);
+    const rate = 2 ** (shift / 12);
+    const end = t + Math.min(s.buf.duration / rate, SAMPLE_TAIL);
+    this.ends.push(end);
+    const src = ac.createBufferSource();
+    src.buffer = s.buf;
+    src.playbackRate.value = rate;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(SAMPLE_LEVEL, t);
+    g.gain.setValueAtTime(SAMPLE_LEVEL, end - 0.12);
+    g.gain.linearRampToValueAtTime(0, end);
+    src.connect(g);
+    this.out(g, wet);
+    src.start(t);
+    src.stop(end + 0.01);
+    src.onended = () => {
+      src.disconnect();
+      g.disconnect();
+    };
+  }
 
   /** Next slot on the 32nd-note grid, or null if rate-limited / capped / muted. */
   private slot(kind: string, gap: number): number | null {

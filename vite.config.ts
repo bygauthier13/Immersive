@@ -23,8 +23,17 @@ export default defineConfig(({ mode }) => {
     LANG: edition.copy.lang,
     NOSCRIPT: edition.copy.noscript.replace('{name}', brand.name),
   };
+  const bass = mode.startsWith('bass');
   return {
     plugins: [
+      {
+        // Only BASS 130 builds carry its interface samples: elsewhere the list
+        // is empty, so no .wav file is emitted.
+        name: 'edition-sfx',
+        enforce: 'pre',
+        resolveId: (source: string) => (!bass && /\/bass130-sfx(\.ts)?$/.test(source) ? '\0no-sfx' : null),
+        load: (id: string) => (id === '\0no-sfx' ? 'export const BASS_SFX = [];' : null),
+      },
       {
         name: 'edition-shell',
         transformIndexHtml: {

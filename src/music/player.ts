@@ -13,6 +13,7 @@
  * due within the lookahead. Sections are scheduled by bar count, never by
  * file length, so a loop cannot drift.
  */
+import { EDITION } from '../edition';
 import { Sfx } from './sfx';
 import { Analysis, type AudioFrame, type BeatGrid } from './analysis';
 
@@ -112,7 +113,7 @@ export class Player {
     private readonly base: string,
   ) {
     this.bar = manifest.bar;
-    this.sfx = new Sfx(() => this.grid());
+    this.sfx = new Sfx(() => this.grid(), EDITION.sfxSamples);
   }
 
   static supported(): boolean {

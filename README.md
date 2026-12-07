@@ -136,6 +136,8 @@ The track is named from the palette, hour, place and texture: *Amber, After Dark
 
 **Houses.** `src/editions/bass130.ts` holds the words that change per house (an opening sentence for the intro, and the handle to tag): `HOUSE_NEUTRAL` (no house named, the demo to show anyone) and the pitch versions `HOUSE_PUMA`, `HOUSE_CHAMPION`, `HOUSE_OFFWHITE`. Each is its own Vite mode (`bass`, `bass-puma`, `bass-champion`, `bass-offwhite`), and a bundle holds only its own house's words, so a build sent to one house never names another. New art for this edition: a basketball court (Q2) and fleece and mesh swatches (Q5).
 
+**Interface sounds.** BASS 130 replaces the synth notes on hover, choice, slider and typing with four one-shot samples (`src/assets/sfx/`, listed in `src/editions/bass130-sfx.ts`): a synth pluck bleep (C5), tape keys (E4), a sine pluck (C4) and an electric piano (E4, a quarter-tone sharp, measured, as its file name gives no note). Each was trimmed, faded and matched offline to the same loudness (−22.7 LUFS momentary peak). In the page they take turns at random, never the same one twice running, all at one level (no velocity), each retuned to the note the gesture asks for: same note name, nearest octave to the recording, so none is stretched by more than half an octave. Until they load, or if they fail, the synth plays. Only BASS 130 builds carry the files (`vite.config.ts` gives the other editions an empty list).
+
 ## The track
 
 Track 01: **F minor, 130 BPM, 3:56**, bounced from Logic Pro.

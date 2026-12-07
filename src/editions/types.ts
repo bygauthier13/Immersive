@@ -50,4 +50,11 @@ export interface Edition {
    * Without them it names the part (Part II, Part III).
    */
   interludes?: Array<{ title: string; text: string }>;
+  /**
+   * One-shot samples for the interface notes (hover, choice, slider, typing),
+   * in place of the built-in synth. `root` is the note each was recorded at,
+   * as a MIDI number (fractions allowed for a detuned sample): each plays at
+   * the note the gesture asks for, so it stays in key. They take turns.
+   */
+  sfxSamples?: Array<{ url: string; root: number }>;
 }
