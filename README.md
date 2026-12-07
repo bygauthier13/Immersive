@@ -2,12 +2,13 @@
 
 An immersive brand questionnaire built around one original track. Fifteen questions, one at a time. Each question plays over its own section of the track, which loops while the question is on screen.
 
-It comes in two editions that share everything but the words (see [Editions](#editions)):
+It comes in three editions that share everything but the words (see [Editions](#editions)):
 
 | Edition | What it asks | Run it |
 |---|---|---|
 | **IMMERSIVE** (V2, the default) | *Démo Elsewhere · Été 2027.* In French, for prospects in France: fifteen questions a fashion brand (the demo brand *Elsewhere*) would ask before designing its summer 2027 collection. | `npm run dev` |
 | **StickySound** (V1, unchanged) | *A feeling, in your own frequency.* Fifteen questions about feeling and style. | `npm run dev:v1` |
+| **BASS 130** (fragrance launch concept) | *Your Brand's first fragrance starts with you.* In English: fifteen questions a fashion or sport house would ask before launching a fragrance; the track's three parts are the scent's top, heart and base notes. A neutral demo, plus pitch builds for three houses. | `npm run dev:bass` |
 
 - The question writes itself in on the section's first beat, as if someone were typing it in front of you.
 - When you answer, the question steps back. The loop plays to its end and the next section brings the next question with it, so the track moves on rather than being cut.
@@ -48,6 +49,14 @@ npm run build:v1   # the same for StickySound
 ```
 
 ```bash
+npm run build:bass   # BASS 130, neutral "Your Brand" demo
+```
+
+```bash
+npm run build:bass:puma   # BASS 130 pitch build for PUMA (also :champion, :offwhite)
+```
+
+```bash
 npm run preview    # serve the production build
 ```
 
@@ -61,8 +70,8 @@ The production build is static: JS, CSS, self-hosted fonts and the track files i
 
 An edition is everything that changes between versions: the brand and its copy, the fifteen questions, how the track is named from the answers, and how the answers dress the scene. Everything else (the music engine, the scene, the interface, the reveal) is shared.
 
-- `src/editions/immersive.ts` and `src/editions/stickysound.ts` each export one `Edition` (`src/editions/types.ts`).
-- `src/edition.ts` picks one from Vite's mode: the default modes build IMMERSIVE, `--mode stickysound` builds StickySound. The choice is fixed at build time, so each bundle holds only its own edition.
+- `src/editions/immersive.ts` and `src/editions/stickysound.ts` each export one `Edition` (`src/editions/types.ts`); `src/editions/bass130.ts` exports `bass130(house)`, which makes one for a given house.
+- `src/edition.ts` picks one from Vite's mode: the default modes build IMMERSIVE, `--mode stickysound` builds StickySound, `--mode bass` (or `bass-puma`, `bass-champion`, `bass-offwhite`) builds BASS 130. The choice is fixed at build time, so each bundle holds only its own edition. (The French helper `fr()` is marked `@__NO_SIDE_EFFECTS__` so its calls are dropped from the other bundles.)
 - `vite.config.ts` fills the page title, description and masthead in `index.html` from the same edition.
 - `src/brand.ts` and `src/data/questions.ts` re-export the chosen edition's brand and questions, so the rest of the code doesn't know there are two.
 - Every interface string (buttons, hints, toasts, screen-reader announcements, the reveal) is in the edition's `copy`, from `src/editions/copy.ts`: `EN` for StickySound, `FR` for IMMERSIVE. `vite.config.ts` also sets `<html lang>` and the no-script line from it.
@@ -100,6 +109,32 @@ The track is named after the summer described, from the piece, fabric, palette, 
 French typography: a narrow no-break space before `? ! ; :`, a no-break space before `€` and `%`, « » around quoted answers, and a word joiner after hyphens in the questions so *qu’est-ce* or *aimeriez-vous* never splits across lines.
 
 Like StickySound, IMMERSIVE sends nothing anywhere: the answers stay on the page. For a brand to actually read them, the site would need a backend to receive them and the privacy wording would have to change with it.
+
+### BASS 130: a fragrance launch, in fifteen questions (English)
+
+*BASS 130* is the concept's fragrance name, after the track's tempo. A house making a new fragrance asks what people want before anyone has smelled it. The track's three parts are the three layers of a scent: the build-ups announce *Heart notes* and *Base notes* in the orb.
+
+| # | Notes | Question | Type | What the house learns |
+|---|---|---|---|---|
+| 1 | top | What is a fragrance *to you?* | list | the segment; *Not my thing, yet* is who to convert |
+| 2 | top | Where would it *spend most of its time?* | places | street, court or gym, work or studio, night, on the move |
+| 3 | top | Pick the word *it should leave behind.* | words | clean, bold, warm, raw, smooth |
+| 4 | top | Up close or across the room: *how loud should it be?* | slider | projection |
+| 5 | heart | Which texture should it *feel like on skin?* | swatches | the scent family without jargon: cotton, fleece, leather, metal, mesh, silk |
+| 6 | heart | What makes you *stop wearing* a fragrance? | list | the pain points: longevity, strength, sameness, price, style, ritual |
+| 7 | heart | Which scent takes you *straight back somewhere,* and where? | text | memories, in their words |
+| 8 | base | When do you *reach for the bottle?* | hours | moments of use, and so formats |
+| 9 | base | Which colours *smell like you?* | colours | citrus, green, aquatic, amber, smoky, soft musk, as palettes |
+| 10 | base | Familiar or unexpected: *how new should it smell?* | slider | appetite for novelty |
+| 11 | base | What would make you buy *[house]'s fragrance?* | list | purchase drivers |
+| 12 | base | Name the song *it should sound like.* | text | the audience's music, for the campaign |
+| 13 | base | What would you pay for *a bottle you'd wear every day?* | list | price band, under $40 … over $150 |
+| 14 | base | Describe the moment you'd want *someone to notice it on you.* | text | campaign scenes, in their words |
+| 15 | base | Give the first scent *one direction.* | stack | street, stadium, studio, after dark, off-grid |
+
+The track is named from the palette, hour, place and texture: *Amber, After Dark*, *Citrus Street*, *Leather & Ice Blue*, *Studio, Post-Game*. The download is `BASS 130 - <name>.mp3`, the catalogue code starts `BS–`.
+
+**Houses.** `src/editions/bass130.ts` holds the words that change per house (headline, first sentence, possessive, handle): `HOUSE_NEUTRAL` (*Your Brand*, the demo to show anyone) and the pitch versions `HOUSE_PUMA`, `HOUSE_CHAMPION`, `HOUSE_OFFWHITE`. Each is its own Vite mode (`bass`, `bass-puma`, `bass-champion`, `bass-offwhite`), and a bundle holds only its own house's words, so a build sent to one house never names another. New art for this edition: a basketball court (Q2) and fleece and mesh swatches (Q5).
 
 ## The track
 
@@ -233,6 +268,7 @@ src/
     types.ts           what an edition provides
     copy.ts            every interface string, in English (EN) and French (FR)
     immersive.ts       V2, in French: Elsewhere demo brand, questions, interludes, track naming, scene mapping
+    bass130.ts         BASS 130, in English: fragrance launch concept, one set of questions, a house per build
     stickysound.ts     V1: the same, as it shipped
   brand.ts             the edition's brand strings, colours and track
   data/questions.ts    question types; the edition's fifteen questions
@@ -294,6 +330,7 @@ All checks ran with automated Playwright runs in headless Chromium (software GPU
   - Each bundle holds only its own edition's text (checked by searching the built JS).
   - StickySound is unchanged (see [Editions](#editions)).
   - IMMERSIVE (French) walked through end to end at 1440×900 and 390×844: every question renders, no horizontal overflow, no console errors; the reveal names the track (e.g. *Sel, sable*) and the download is `IMMERSIVE - Sel, sable.mp3`. With the sound on, the orb shows *Suivante 02* on a wait and both interludes with their text, and the announcements are in French.
+  - BASS 130 walked through at 1440×900 and 390×844: every question renders, no horizontal overflow, no console errors; the orb says *Heart notes* and *Base notes* in the build-ups; the download is `BASS 130 - <name>.mp3`, byte-identical to the master. The mute, reveal and muted checks pass on it (the cut is scheduled 0.1 ms after the click, measured in the page). Each of the four BASS 130 builds contains only its own house's name, and no edition's bundle contains another edition's text.
   - Long French text checked on screen: the round *Commencer* button, the five places and six fabrics on one row, the slider word scaled to its line (*Des couleurs qui attirent le regard*), the last question's five phrases fitting above the buttons.
   - The muted, silent, reduced-motion, instant-mute and reveal (autoplay, pause, single fetch) checks pass on IMMERSIVE. With the sound off, both editions show the next question 0.69–0.71 s after the click, measured in the page.
 - **Interface notes.** Hover and choice notes are all in F minor, land on the loop's 32nd-note grid, and stay silent when muted.
@@ -312,6 +349,7 @@ All checks ran with automated Playwright runs in headless Chromium (software GPU
 - **Exclusivity is a courtesy, not a lock.** The download only appears after question 15, but this is a static site: `full.mp3` sits at a public URL and the sections add up to the track. Real exclusivity needs a server that issues a short-lived signed link after completion. Anything that plays in a browser can also be recorded.
 - **Tested on desktop Chromium only.** Not tested on Safari or Firefox, or on a physical phone. iOS sound follows the silent switch unless the browser supports `navigator.audioSession` (requested when available).
 - **IMMERSIVE's brand and handle are placeholders.** *Elsewhere* is used as a demo name and the reveal asks people to tag `@elsewhere`; for a real client, set the brand, `handle` and usage terms in `src/editions/immersive.ts`, and check that the name and handle aren't someone else's.
+- **BASS 130's pitch builds name real companies.** They are concepts to show those companies, marked *Concept for …* in the masthead, not pages to publish. The handles (`@puma`, `@champion`, `@off____white`) are unchecked: confirm them before sending. Prices are in US dollars. *BASS 130* was checked against fragrances sold online, not against trademark registers.
 - **Some French text was written here, not by the client:** the intro headline and kicker, the page description, the privacy line, the hints, the middle words of the two sliders, which words of each question are in italics, the usage terms, the reveal's closing line, the track-name vocabulary and all interface copy (`FR` in `src/editions/copy.ts`). Worth a read by a native speaker before it goes to a client.
 - **The usage terms are plain words, not a licence.** They say what a listener may do (listen, post with a tag) and what isn't included, but they haven't been reviewed by a lawyer, and nothing checks that a post carries the tag.
 - **Picture sync depends on the browser reporting its output latency.** Chrome does. Where a browser reports none, pulses land up to a few tens of milliseconds early; with Bluetooth headphones that don't report theirs, more.

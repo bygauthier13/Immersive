@@ -24,7 +24,10 @@ import type { Brand, Edition } from './types';
 
 /** French punctuation: a narrow no-break space before ? ! ; and a no-break space before €,
  *  and a word joiner after each hyphen so qu’est-ce or aimeriez-vous never splits across lines. */
-const fr = (s: string): string => s.replace(/ ([?!;])/g, ' $1').replace(/ €/g, ' €').replace(/-/g, '-\u2060');
+/* @__NO_SIDE_EFFECTS__ */
+function fr(s: string): string {
+  return s.replace(/ ([?!;])/g, ' $1').replace(/ €/g, ' €').replace(/-/g, '-\u2060');
+}
 
 const brand: Brand = {
   name: 'IMMERSIVE',

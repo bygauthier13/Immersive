@@ -31,7 +31,7 @@ export interface Brand {
 }
 
 export interface Edition {
-  id: 'stickysound' | 'immersive';
+  id: 'stickysound' | 'immersive' | 'bass130';
   brand: Brand;
   questions: Question[];
   /** The track's name, drawn from the answers (`seed` is a stable hash of them). */

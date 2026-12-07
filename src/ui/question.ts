@@ -106,6 +106,17 @@ const SCENES: Record<string, string> = {
     <polygon points="34,202 166,202 200,300 0,300" fill="url(#sc-spill)"/>
     <rect y="232" width="200" height="7" fill="#26231f"/><rect x="18" y="239" width="5" height="61" fill="#26231f"/><rect x="177" y="239" width="5" height="61" fill="#26231f"/>
     <rect x="112" y="219" width="50" height="13" rx="1.5" fill="#1b1916"/><rect x="40" y="214" width="12" height="18" rx="2" fill="#e8e0d0" opacity=".8"/></svg>`,
+  court: `<svg class="place__art" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><radialGradient id="sc-gym" cx="50%" cy="0%" r="95%"><stop offset="0" stop-color="#5d5952"/><stop offset="1" stop-color="#1b1a1d"/></radialGradient><linearGradient id="sc-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f6037"/><stop offset="1" stop-color="#d39a5d"/></linearGradient></defs>
+    <rect width="200" height="300" fill="url(#sc-gym)"/>
+    <g fill="#fff6e0" opacity=".85"><rect x="28" y="14" width="26" height="3" rx="1.5"/><rect x="87" y="10" width="26" height="3" rx="1.5"/><rect x="146" y="14" width="26" height="3" rx="1.5"/></g>
+    <rect x="98.5" y="0" width="3" height="92" fill="#2a2826"/>
+    <rect y="168" width="200" height="132" fill="url(#sc-wood)"/>
+    <g stroke="#f6efe2" stroke-opacity=".2" stroke-width=".6"><line x1="40" y1="168" x2="-20" y2="300"/><line x1="80" y1="168" x2="60" y2="300"/><line x1="120" y1="168" x2="140" y2="300"/><line x1="160" y1="168" x2="220" y2="300"/></g>
+    <g stroke="#f6efe2" stroke-opacity=".85" stroke-width="1.6" fill="none"><line x1="0" y1="170" x2="200" y2="170"/><polygon points="76,170 124,170 140,236 60,236"/><path d="M60 236 Q100 256 140 236"/><path d="M12 170 Q100 340 188 170"/></g>
+    <rect x="76" y="92" width="48" height="32" fill="#f4f1ea" fill-opacity=".14" stroke="#f4f1ea" stroke-width="1.4"/><rect x="91" y="108" width="18" height="12" fill="none" stroke="#f4f1ea" stroke-width="1"/>
+    <path d="M90.5 126 L94 140 M100 128.6 L100 141 M109.5 126 L106 140 M94 140 L106 140" stroke="#f4f1ea" stroke-opacity=".6" stroke-width=".7" fill="none"/>
+    <ellipse cx="100" cy="126" rx="10" ry="2.6" fill="none" stroke="#e0662f" stroke-width="1.8"/></svg>`,
   anywhere: `<svg class="place__art" viewBox="0 0 200 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <defs><linearGradient id="sc-span" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f1b98e"/><stop offset=".42" stop-color="#c3d4dc"/><stop offset=".72" stop-color="#6c5c78"/><stop offset="1" stop-color="#141a33"/></linearGradient><linearGradient id="sc-land" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4a3a2e"/><stop offset="1" stop-color="#0c0e17"/></linearGradient></defs>
     <rect width="200" height="300" fill="url(#sc-span)"/><circle cx="36" cy="128" r="13" fill="#fff1d6" opacity=".92"/>

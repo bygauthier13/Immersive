@@ -531,6 +531,21 @@ fieldset {
     linear-gradient(160deg, #84908b, #5b6562);
 }
 
+.swatch--fleece {
+  /* Brushed heather: a soft speckle over marled grey, like the inside of a sweatshirt. */
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.2) 0 0.6px, transparent 1px) 0 0 / 3px 3px,
+    radial-gradient(circle, rgba(0, 0, 0, 0.14) 0 0.7px, transparent 1.1px) 1px 2px / 4px 4px,
+    radial-gradient(120% 80% at 30% 10%, rgba(255, 255, 255, 0.28), transparent 60%),
+    linear-gradient(160deg, #b5b4b0, #8a8986);
+}
+.swatch--mesh {
+  background:
+    radial-gradient(circle, #23252a 0 1.3px, transparent 1.8px) 0 0 / 6px 6px,
+    radial-gradient(circle, #23252a 0 1.3px, transparent 1.8px) 3px 3px / 6px 6px,
+    linear-gradient(165deg, #9da1a7, #6c7076);
+}
+
 .swatch--leather {
   background:
     radial-gradient(circle at 30% 25%, rgba(255, 220, 180, 0.16), transparent 55%),
