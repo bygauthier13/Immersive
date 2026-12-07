@@ -662,12 +662,17 @@ export class App {
           h('span', { class: 'intro__lead', 'data-enter': true, style: '--i:1' }, BRAND.invitation.lead),
           h('span', { class: 'intro__follow', 'data-enter': true, style: '--i:2' }, BRAND.invitation.follow)),
         h('p', { class: 'intro__body', 'data-enter': true, style: '--i:3' }, BRAND.invitation.body),
+        this.audioOK && BRAND.headphones
+          ? h('p', { class: 'intro__phones', 'data-enter': true, style: '--i:4' },
+              h('span', { class: 'intro__phones-icon' }, trusted(ICON.headphones)),
+              BRAND.headphones.label)
+          : null,
         h('div', { class: 'intro__actions', 'data-enter': true, style: '--i:4' },
           begin,
           h('div', { class: 'intro__alt' },
             h('p', { class: 'intro__note' },
               this.audioOK
-                ? COPY.headphones
+                ? (BRAND.headphones?.note ?? COPY.headphones)
                 : COPY.noSoundHere),
             silent)),
         h('p', { class: 'intro__privacy', 'data-enter': true, style: '--i:5' }, BRAND.privacy)),

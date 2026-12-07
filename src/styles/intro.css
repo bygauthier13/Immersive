@@ -52,6 +52,49 @@
   margin-top: clamp(1.75rem, 4.5vh, 3rem);
 }
 
+/* Headphones, set apart (editions that ask for it): bright, with the accent. */
+.intro__phones {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: clamp(1.25rem, 3vh, 1.75rem) 0 0;
+  padding: 0.6rem 1.15rem 0.6rem 0.85rem;
+  border: 1.5px solid color-mix(in srgb, var(--signal) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--signal) 10%, transparent);
+  color: var(--bone);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.intro__phones-icon {
+  display: inline-flex;
+  color: var(--signal);
+}
+
+.intro__phones-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 359px) {
+  .intro__phones {
+    gap: 0.55rem;
+    padding: 0.55rem 0.95rem 0.55rem 0.75rem;
+    font-size: 0.9375rem;
+  }
+}
+
+.intro__phones + .intro__actions {
+  margin-top: clamp(1.25rem, 3vh, 2rem);
+}
+
 .round__icon {
   display: inline-flex;
   margin-bottom: 0.15rem;

@@ -79,6 +79,10 @@ function brandFor(house: House): Brand {
       body: `${house.intro} Fifteen questions, one original track that builds with your answers.`.trim(),
     },
     privacy: 'Your answers stay on this page.',
+    headphones: {
+      label: 'Headphones recommended',
+      note: 'Start with your volume low — it builds. You can mute or pause at any time.',
+    },
     handle: house.handle,
     usage: {
       listen: 'Listen as much as you like, every day. It’s yours to keep.',

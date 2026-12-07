@@ -21,6 +21,11 @@ export interface Brand {
   meta: { title: string; description: string };
   invitation: { lead: string; follow: string; body: string };
   privacy: string;
+  /**
+   * Optional: headphones set apart above the start buttons (`label`), and the
+   * line beside the button without its own mention of them (`note`).
+   */
+  headphones?: { label: string; note: string };
   /** The social handle listeners must tag when they post the track. */
   handle: string;
   /** What people who finish may do with the track ({handle} is replaced). */
