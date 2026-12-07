@@ -1,22 +1,13 @@
 /**
- * Edition 3: BASS 130, in English. A fragrance-launch concept: a fashion or
- * sport house making a new fragrance asks fifteen questions before anyone
- * has smelled it, over the same track as the other editions. The name is
- * the track's tempo, 130 BPM.
+ * Edition 3: IMMERSIVE for a fragrance launch, in English. The fragrance,
+ * BASS 130, doesn't exist yet (the name is the track's tempo): people help
+ * build it in fifteen questions, over the same track as the other editions.
  *
- * The track's three parts are the three layers of a scent:
+ * The track's three parts are the three layers of a scent: top notes
+ * (questions 1–4), heart notes (5–7), base notes (8–15). The two build-ups
+ * announce the heart and the base.
  *
- *   Part I    top notes: what a fragrance is to you, where it's worn, the
- *             word it should leave, how far it should carry;
- *   Part II   heart notes: the texture it should feel like, what makes
- *             people stop wearing one, the scent that takes you back;
- *   Part III  base notes: when it's worn, the colours that smell like you,
- *             how new it should smell, what would make you buy it, its song,
- *             price, the moment it gets noticed, and one direction.
- *
- * The two build-ups (before questions 5 and 8) announce the heart and the
- * base. One edition serves every house: the default is a neutral
- * "Your Brand" demo, and each house below is its own build
+ * The default build is a neutral demo; each house below is its own build
  * (`--mode bass-puma` and so on), so a bundle names only its own house.
  */
 import type { Question } from '../data/questions';
@@ -25,21 +16,12 @@ import { DEFAULT_SCENE, HOUR, MATERIAL, PLACE, hex, mix, type RGB, type ScenePar
 import { EN } from './copy';
 import type { Brand, Edition } from './types';
 
-/** Who the concept is for: the words that change from one house to the next. */
+/** Who the concept is for: the line that names the house, and its handle. */
 export interface House {
-  /** The house as written in sentences: "PUMA", "Champion". */
+  /** The house, as written in sentences. */
   name: string;
-  /** The masthead line beside BASS 130. */
-  campaign: string;
-  /** The headline, in two parts. */
-  lead: string;
-  follow: string;
-  /** The body's first sentence. */
-  opening: string;
-  /** "PUMA’s", for "What would make you buy PUMA’s fragrance?" */
-  possessive: string;
-  /** "first scent" or "new scent", for the last question. */
-  scent: string;
+  /** The body's first sentence; empty for the neutral demo. */
+  intro: string;
   /** The account listeners tag when they post their track. */
   handle: string;
 }
@@ -47,46 +29,26 @@ export interface House {
 /** The demo to show anyone: no real house named. */
 export const HOUSE_NEUTRAL: House = {
   name: 'Your Brand',
-  campaign: 'Fragrance launch concept',
-  lead: 'Your Brand’s first fragrance',
-  follow: 'starts with you.',
-  opening: 'Your Brand is making its first fragrance, and wants to hear from you before anyone smells it.',
-  possessive: 'Your Brand’s',
-  scent: 'first scent',
+  intro: '',
   handle: '@yourbrand',
 };
 
 /** Pitch versions. Handles to check before sending. */
 export const HOUSE_PUMA: House = {
   name: 'PUMA',
-  campaign: 'Concept for PUMA',
-  lead: 'PUMA’s first signature scent',
-  follow: 'starts with you.',
-  opening: 'PUMA is creating its first signature fragrance, and wants to hear from you before anyone smells it.',
-  possessive: 'PUMA’s',
-  scent: 'first scent',
+  intro: 'The first signature scent from PUMA.',
   handle: '@puma',
 };
 
 export const HOUSE_CHAMPION: House = {
   name: 'Champion',
-  campaign: 'Concept for Champion',
-  lead: 'Champion’s first-ever fragrance',
-  follow: 'starts with you.',
-  opening: 'Champion is making its first-ever fragrance, and wants to hear from you before anyone smells it.',
-  possessive: 'Champion’s',
-  scent: 'first scent',
+  intro: 'Champion’s first-ever fragrance.',
   handle: '@champion',
 };
 
 export const HOUSE_OFFWHITE: House = {
   name: 'Off-White',
-  campaign: 'Concept for Off-White',
-  lead: 'The next Off-White fragrance',
-  follow: 'starts with you.',
-  opening: 'Off-White is opening a new chapter in fragrance, and wants to hear from you before anyone smells it.',
-  possessive: 'Off-White’s',
-  scent: 'new scent',
+  intro: 'A new fragrance from Off-White.',
   handle: '@off____white',
 };
 
@@ -101,20 +63,20 @@ const SLIDE = 'Drag, or use the arrow keys. It plays as it moves.';
 
 function brandFor(house: House): Brand {
   return {
-    name: 'BASS 130',
-    line: 'Fifteen questions. One original track.',
-    campaign: house.campaign,
+    name: 'IMMERSIVE',
+    line: 'The fragrance that doesn’t exist yet.',
+    campaign: 'Fragrance launch concept',
     season: '2027',
     catalogPrefix: 'BS',
     track: '01-f-minor',
     meta: {
-      title: `BASS 130 — ${house.campaign}`,
-      description: `${house.opening} Fifteen questions over an original track that builds like a scent.`,
+      title: 'IMMERSIVE — BASS 130 · Fragrance launch concept 2027',
+      description: `BASS 130, the fragrance that doesn’t exist yet. ${house.intro} Help build it: fifteen questions, one original track.`.replace('  ', ' '),
     },
     invitation: {
-      lead: house.lead,
-      follow: house.follow,
-      body: `${house.opening} Answer fifteen quick questions while an original track builds around your answers, layer by layer, like a scent: top notes, heart, base. Put your headphones on and turn it up. When you’re done, the track is yours to keep.`,
+      lead: 'Help us build',
+      follow: 'BASS 130.',
+      body: `${house.intro} Fifteen questions, one original track that builds with your answers.`.trim(),
     },
     privacy: 'Your answers stay on this page.',
     handle: house.handle,
@@ -124,9 +86,9 @@ function brandFor(house: House): Brand {
       other: 'Anything else (streaming services, ads, resale) isn’t included.',
     },
     reveal: {
-      kicker: 'Your BASS 130 is ready',
-      subtitle: 'The scent you described, as a track. Download the MP3, it’s yours.',
-      line: 'Top notes, heart, base: fifteen answers, one track. Wear it loud.',
+      kicker: 'Your BASS 130 track is ready',
+      subtitle: 'The scent you described, as a track. It’s yours.',
+      line: 'Top notes, heart, base. Wear it loud.',
     },
     colors: {
       ink: '#0c0b0a',
@@ -136,7 +98,7 @@ function brandFor(house: House): Brand {
   };
 }
 
-function questionsFor(house: House): Question[] {
+function questionsFor(): Question[] {
   return [
     // ── Part I: top notes ────────────────────────────────────────────────
     {
@@ -277,7 +239,7 @@ function questionsFor(house: House): Question[] {
       id: 'buy',
       kind: 'choice',
       layout: 'list',
-      prompt: `What would make you buy *${house.possessive} fragrance?*`,
+      prompt: 'What would make you buy *BASS 130?*',
       required: true,
       options: [
         { id: 'brand', label: 'It smells like the brand feels' },
@@ -326,7 +288,7 @@ function questionsFor(house: House): Question[] {
       id: 'direction',
       kind: 'choice',
       layout: 'stack',
-      prompt: `Give the ${house.scent} *one direction.*`,
+      prompt: 'Give BASS 130 *one direction.*',
       required: true,
       options: [
         { id: 'street', label: 'Street' },
@@ -500,7 +462,7 @@ export function bass130(house: House): Edition {
   return {
     id: 'bass130',
     brand: brandFor(house),
-    questions: questionsFor(house),
+    questions: questionsFor(),
     title,
     scene,
     copy: EN,
